@@ -2,6 +2,16 @@
 
 ## Next up
 
+### ▶ Spiff decision still open (noted Nov 24 2026)
+Same/next-day ran Nov 2, 9, 16 and 23 ($165, $210, $265, this week TBD). Manny: the guys love it "because
+they can really fudge the quality." He wants something better but doesn't want to hurt Jonathan
+(his best worker, 6 days a week). Call-close scripts aren't ready yet.
+- **Ruled out:** an attendance / 6-day bonus ("fudgeable — guys clock in and phone it in"; he tried it before).
+- **Priced for Nov 16 week:** same/next $265 · QA spiff $129 · same/next paid only when homeowner = Yes and
+  credit raised (text bookings: homeowner only) $95 — Jon $145 → $35, because his text bookings rarely get a
+  reply to the all-homeowners line (one-line fix: "Will everyone on the title be there?").
+- Next step when he's ready: build the quality-gated same/next as a saved spiff, with a week's notice to the team.
+
 ### ▶ Week of Nov 23 — Manny is coming back for this: "call close" spiff (noted Nov 17 2026)
 Manny's plan, in his words: load the **call closes** into "some sort of script database", then check
 whether the guys **match the call close and book the appointment properly, setting expectations
