@@ -175,6 +175,8 @@ book us more appointments."
 
 - [x] **Sale column** (Nov 20 2026, Manny): everyone sees "Yes" + a soft-green row when the contractor's report (`dispositions.appointment_demos`, `sold`) marks the booking sold. Matched in the Worker with the Demo SQL (phone, email for Venture; nearest entry_date within 45 days); each contractor record credits one booking (nearest), so a duplicate booking doesn't show two sales. Agents get only the `sold` lead-ID list — no revenue, no disposition text. HomeFix + Elevated Remodeling added to the matching (Demo column too). Green wins over the pink flag colors. Header filter, sortable, in export and drawer. Pella / Long Home can't match (no phone/email in their feeds). Display only.
 
+- [x] **Address column** (Nov 30 2026, Manny): did the entered address match the one confirmed on the call/text? Scored automatically by the QA job (`qa-job/address_check.py` → `leads.appointment_address_qa`), shown to everyone as Match / Mismatch / Check / Not Confirmed after Homeowner, with tooltip, header filter, sort, export (Address, Address Entered, Address Confirmed) and a drawer line (entered vs confirmed + quote jump). Groundwork for a possible address spiff — no pay yet.
+
 ## Parked
 
 - [x] GitHub repo created and pushed (michaeljlosasso/cc-dashboard, main)

@@ -457,6 +457,10 @@ def main():
     failures += score_fallback(started, fb_rows)
     rows.extend(r for r in fb_rows if r["phone_number"] not in scored_phones)
     write_rows(rows)
+    # Address check (Nov 30 2026): did the entered address match the one confirmed? Uses
+    # whatever time is left in this run; anything not reached is picked up next run.
+    import address_check
+    failures += address_check.run(bq, started, RUN_DEADLINE_SEC, MODEL, log)
     log("appointment_qa_completed", status="success", scored=len(rows), failed=failures,
         seconds=round(time.time() - started, 1))
 

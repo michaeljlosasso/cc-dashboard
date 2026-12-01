@@ -92,3 +92,15 @@ turned every score into Unclear — so a No paid $1.
   "quote not found" were re-scored with v4.3 and appended (old rows kept; the dashboard reads the
   newest). QA spiff weeks moved: Oct 19 wk Jon +3, Oscar +2 (Lillian Best + Michael Burwell, already
   paid by hand Oct 30), Bernardo −1; Oct 26 wk Jon +1, Oscar +1, Felix +1.
+
+## Address check (Nov 30 2026, Manny) — addr-v2
+Image `v4-3-addr2-20261201215738` (live, env `ADDRESS_ENABLED=1`, `ADDRESS_FROM=2026-11-23`). A second pass in the same job
+(`address_check.py`): for each booked appointment, compare the address the setter ENTERED (Leadspedia
+call-center booking, affiliate 212, same phone, nearest createdOn within 36h) with the address confirmed
+on the call / text thread (same conversation the QA scorer used, plus any GHL call from 1 day before to
+2 hours after). Writes `leads.appointment_address_qa` (latest per lead wins). Values: Match · Mismatch ·
+Unclear (shown as "Check": sound-alike street, setter-read number off by a digit, or unverifiable quote) ·
+Not Confirmed · N/A. v2 treats transcript mis-hearings as Unclear, not Mismatch; a text thread can't
+mis-hear, so differences there are real. No booking posted → N/A, no model call. Display only — no pay.
+Backfilled Nov 23 – Dec 1 (158 bookings): Match 70 · Check 23 · Mismatch 12 · Not Confirmed 10 · N/A 2.
+Turn off: `--update-env-vars ADDRESS_ENABLED=0`.
