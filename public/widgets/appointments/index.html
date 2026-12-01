@@ -1405,7 +1405,8 @@ const ADDR_WHY  = { confirmed_match:"Confirmed and entered the same", entered_di
   correction_not_entered:"Homeowner corrected it; the old address was entered", no_entry:"No address entered",
   number_unclear:"Street matches; the number may be mis-heard", quote_not_found:"Couldn't verify the quote",
   not_discussed:"The address never came up", not_scorable:"Nothing to check" };
-const addrOf = r => (r[11] && (S.data.appt_addr || {})[r[11]]) || ["","","","",""];
+// eLocal transfers never count (dummy address, the call is handed off) — Manny, Dec 1 2026.
+const addrOf = r => (r[11] && !isTransfer(r) && (S.data.appt_addr || {})[r[11]]) || ["","","","",""];
 function addrCell(r){
   const [v, why, said, quote, entered] = addrOf(r);
   if(!v) return isTransfer(r) ? '<span class="sub">—</span>' : '<span class="qa none">—</span>';

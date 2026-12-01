@@ -93,7 +93,9 @@ turned every score into Unclear — so a No paid $1.
   newest). QA spiff weeks moved: Oct 19 wk Jon +3, Oscar +2 (Lillian Best + Michael Burwell, already
   paid by hand Oct 30), Bernardo −1; Oct 26 wk Jon +1, Oscar +1, Felix +1.
 
-## Address check (Nov 30 2026, Manny) — addr-v2
+## Address check (Nov 30 2026, Manny) — addr-v3
+
+- **v3 (Dec 1):** eLocal transfers (Leadspedia campaign contains "Transfer") are skipped: written as N/A / `transfer`, no model call. Setters enter a dummy address on these, so nothing to check.
 Image `v4-3-addr2-20261201215738` (live, env `ADDRESS_ENABLED=1`, `ADDRESS_FROM=2026-11-23`). A second pass in the same job
 (`address_check.py`): for each booked appointment, compare the address the setter ENTERED (Leadspedia
 call-center booking, affiliate 212, same phone, nearest createdOn within 36h) with the address confirmed

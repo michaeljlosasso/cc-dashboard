@@ -35,7 +35,7 @@ ADDRESS_ENABLED = os.environ.get("ADDRESS_ENABLED", "1") == "1"
 ADDRESS_FROM = os.environ.get("ADDRESS_FROM", "2026-11-23")
 ADDRESS_BATCH = int(os.environ.get("ADDRESS_BATCH", "25"))
 ADDRESS_WAIT_HOURS = int(os.environ.get("ADDRESS_WAIT_HOURS", "3"))   # let GHL calls land first
-ADDRESS_VERSION = "addr-v2"  # v2 (Nov 30): sound-alike streets / setter-read numbers are Unclear, not Mismatch
+ADDRESS_VERSION = "addr-v3"  # v3 (Dec 1): eLocal transfers skipped (N/A transfer). v2 (Nov 30): sound-alike streets / setter-read numbers are Unclear, not Mismatch
 
 RUBRIC = """# Address check — did the setter enter the address the homeowner confirmed?
 
@@ -93,13 +93,13 @@ Return ONLY JSON with exactly these keys:
 
 VALUES = ["Match", "Mismatch", "Unclear", "Not Confirmed", "N/A"]
 REASONS = ["confirmed_match", "entered_differs", "correction_not_entered", "no_entry", "number_unclear",
-           "sounds_alike", "not_discussed", "not_scorable", "quote_not_found", "no_booking_found"]
+           "sounds_alike", "not_discussed", "not_scorable", "quote_not_found", "no_booking_found", "transfer"]
 _n = lambda t: {"type": [t, "null"]}
 SCHEMA = {
     "type": "object", "additionalProperties": False,
     "properties": {
         "address": {"type": "string", "enum": VALUES},
-        "address_reason": {"type": "string", "enum": REASONS[:-2]},
+        "address_reason": {"type": "string", "enum": REASONS[:-3]},
         "address_said": _n("string"), "address_quote": _n("string"),
         "address_call": _n("integer"), "address_sec": _n("integer"), "notes": _n("string"),
     },
@@ -123,7 +123,7 @@ LIMIT @batch
 
 # The call-center booking (what the setter entered). appt_date is Eastern wall-clock in a TIMESTAMP.
 ENTERED_SQL = f"""
-SELECT leadID, IFNULL(address, '') AS address, IFNULL(city, '') AS city, IFNULL(state, '') AS state,
+SELECT leadID, IFNULL(campaignName, '') AS campaign, IFNULL(address, '') AS address, IFNULL(city, '') AS city, IFNULL(state, '') AS state,
        IFNULL(zip_code, '') AS zip
 FROM `{PROJECT}.leads.leads_get_all`
 WHERE affiliateID = 212 AND IFNULL(isTest, 'No') != 'Yes'
@@ -227,8 +227,14 @@ def check_one(bq: bigquery.Client, c: dict, model: str, scored_at: str) -> dict:
         S("ph", "STRING", (c["phone_number"] or "")[-10:]), S("at", "DATETIME", at)])).result()), None)
     ent = dict(ent.items()) if ent else None
     entered = _entered_text(ent)
-    convo, ghl = ([], 0) if not ent else _conversation(bq, c, at)
-    if not ent:
+    # eLocal transfers (Manny, Dec 1 2026): the setter hands the call off and enters a dummy
+    # address ("AK"), so there is nothing to check — same as credit / homeowner.
+    is_transfer = bool(ent and re.search(r"transfer", ent["campaign"], re.I))
+    convo, ghl = ([], 0) if (not ent or is_transfer) else _conversation(bq, c, at)
+    if is_transfer:
+        r = {"address": "N/A", "address_reason": "transfer", "address_said": None, "address_quote": None,
+             "address_call": None, "address_sec": None, "notes": "eLocal transfer — no address needed", "_text": ""}
+    elif not ent:
         # Dispositioned as booked in the dialer, but no call-center booking was posted for this
         # phone: there is no entered address to check (and nothing shows on the dashboard).
         r = {"address": "N/A", "address_reason": "no_booking_found", "address_said": None, "address_quote": None,
