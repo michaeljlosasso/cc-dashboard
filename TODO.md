@@ -201,3 +201,5 @@ book us more appointments."
 
 - Live: https://cc-dashboard.michael-5fa.workers.dev (passcode: dialerportal0987)
 - Build chat: https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6
+
+- [x] **No spiff per booking** (Dec 1 2026, Manny): drawer Pay editor now has "No spiff (set pay only)" next to "No pay at all". Same table `leads.cc_pay_exclude`, new `scope` column ('all' | 'spiff'); payload `no_spiff`; rule `SpiffRules.spiffRows` (same/next, QA points, team goal) used by Commission, Spiffs and Payouts. Admin-only tag. First use: Shirley Coleman (Felix, Dec 1) and Rubin Smith (Bernardo, Nov 30) — terrible credit.

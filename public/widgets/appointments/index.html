@@ -826,7 +826,7 @@ function exportCsv(rows){
     lines.push([
       commentsOf(r).map(c => `[${c[2]}${c[5]==="resolved"?" · resolved":""}] ${c[3]}${c[6] ? ` → ${c[6]}` : ""}`).join(" | "),
       r[0], r[12] ? String(r[12]).slice(11,16) : "", r[1] ? (S.data.agents[r[1]]||r[1]) : "Unattributed", r[3], r[4],
-      snText(r), label(r,"credit"), label(r,"home"), ADDR_TXT[addrOf(r)[0] || ""] || "", addrOf(r)[4] || "", addrOf(r)[2] || "", inTerritory(r) ? "Yes" : "No", hasComplaint(r) ? "Yes" : "No", isSold(r) ? "Yes" : "", ...(isAdmin()?[isNoPay(r) ? "No" + (noPayWhy(r) ? " — " + noPayWhy(r) : "") : "Yes"]:[]), ...(isAdmin()?[DEMO_TXT[demoOf(r)[0]], demoOf(r)[1], demoOf(r)[2], channel(r)==="sms"?"SMS":"Call"]:[]), q && q[6] ? "Yes" : "",
+      snText(r), label(r,"credit"), label(r,"home"), ADDR_TXT[addrOf(r)[0] || ""] || "", addrOf(r)[4] || "", addrOf(r)[2] || "", inTerritory(r) ? "Yes" : "No", hasComplaint(r) ? "Yes" : "No", isSold(r) ? "Yes" : "", ...(isAdmin()?[isNoPay(r) ? "No" + (noPayWhy(r) ? " — " + noPayWhy(r) : "") : isNoSpiff(r) ? "No spiff" + (noPayWhy(r) ? " — " + noPayWhy(r) : "") : "Yes"]:[]), ...(isAdmin()?[DEMO_TXT[demoOf(r)[0]], demoOf(r)[1], demoOf(r)[2], channel(r)==="sms"?"SMS":"Call"]:[]), q && q[6] ? "Yes" : "",
       r[8], r[9], r[2], r[5], r[6], r[10] || "",
       d ? (d.agents.size>1 ? "Cross-setter" : "Duplicate") : "",
       q ? humanize(q[1]) : "", q ? q[2] : "", q ? humanize(q[4]) : "", q ? q[5] : "",
@@ -1333,6 +1333,8 @@ function drawPanel(msg, isErr){
   if(cs) cs.onclick = () => saveComplaint(true, cs);
   const ns = document.getElementById("npSave"), nc = document.getElementById("npClear");
   if(ns) ns.onclick = () => saveNoPay(true, ns);
+  const nsp = document.getElementById("nsSave");
+  if(nsp) nsp.onclick = () => saveNoPay(true, nsp, "spiff");
   if(nc) nc.onclick = () => saveNoPay(false, nc);
   if(cc) cc.onclick = () => saveComplaint(false, cc);
   document.getElementById("cpSend").onclick = sendComment;
@@ -1386,8 +1388,8 @@ function detailsHtml(r){
         ${yes && (info[0] || info[1]) ? `<div style="margin-top:4px"><b>${esc(info[0])}</b>${info[0] && info[1] ? " — " : ""}${esc(info[1])}</div>` : ""}</div></div>
       ${editor}
       <div class="qa-line"><span class="lbl">Sale</span><div>${saleCell(r)}</div></div>
-      ${!isAdmin() ? "" : `<div class="qa-line"><span class="lbl">Pay</span><div>${isNoPay(r)
-        ? `<span class="terr out">No pay</span>${noPayWhy(r) ? `<div style="margin-top:4px"><b>${esc(noPayWhy(r))}</b>${isAdmin() && (S.data.no_pay_note||{})[r[11]] ? " — " + esc(S.data.no_pay_note[r[11]]) : ""}</div>` : ""}`
+      ${!isAdmin() ? "" : `<div class="qa-line"><span class="lbl">Pay</span><div>${isNoPay(r) || isNoSpiff(r)
+        ? `<span class="terr out">${isNoPay(r) ? "No pay" : "No spiff · set pay only"}</span>${noPayWhy(r) ? `<div style="margin-top:4px"><b>${esc(noPayWhy(r))}</b>${isAdmin() && (S.data.no_pay_note||{})[r[11]] ? " — " + esc(S.data.no_pay_note[r[11]]) : ""}</div>` : ""}`
         : '<span class="terr in">Pays</span>'}</div></div>`}
       ${noPayEditor(r)}
     </div>`;
@@ -1444,37 +1446,44 @@ const saleCell = r => isSold(r)
 const NO_PAY_REASONS = ["Bad credit, booked anyway", "Not the homeowner", "Owner won't be there", "Buyer complaint", "Duplicate", "Other"];
 const isNoPay = r => !!(r[11] && (S.data.no_pay || []).includes(r[11]));
 const noPayWhy = r => (S.data.no_pay_reason || {})[r[11]] || "";
+// "No spiff" (Manny, Dec 1 2026): set pay still pays, no spiff of any kind.
+// Same table, scope 'spiff'; rule is SpiffRules.spiffRows. Admin only on screen.
+const isNoSpiff = r => !!(r[11] && (S.data.no_spiff || []).includes(r[11]));
 // ADMIN ONLY on screen (Manny, Nov 20 2026): agents don't see the tag, the
 // drawer line or the export column. The list still reaches the agent page so the
 // Commission tab's math matches Payouts.
-const noPayTag = r => isAdmin() && isNoPay(r) ? `<span class="dup-tag" title="Pays nothing${noPayWhy(r) ? ": " + esc(noPayWhy(r)) : ""}">No pay</span>` : "";
+const noPayTag = r => !isAdmin() ? "" : isNoPay(r)
+  ? `<span class="dup-tag" title="Pays nothing${noPayWhy(r) ? ": " + esc(noPayWhy(r)) : ""}">No pay</span>`
+  : isNoSpiff(r) ? `<span class="dup-tag" title="Set pay only, no spiff${noPayWhy(r) ? ": " + esc(noPayWhy(r)) : ""}">No spiff</span>` : "";
 function noPayEditor(r){
   if(!isAdmin() || !r[11]) return "";
-  const on = isNoPay(r), why = noPayWhy(r), note = (S.data.no_pay_note || {})[r[11]] || "";
+  const full = isNoPay(r), sp = isNoSpiff(r), on = full || sp, why = noPayWhy(r), note = (S.data.no_pay_note || {})[r[11]] || "";
   return `<div class="cedit">
       <select id="npReason">${['<option value="">Reason…</option>'].concat(NO_PAY_REASONS.map(x=>`<option${x===why?" selected":""}>${esc(x)}</option>`)).join("")}</select>
       <input id="npNote" maxlength="500" placeholder="Note (only you see this)" value="${esc(note)}">
       <div style="display:flex;gap:6px;align-items:center">
-        <button class="sbtn ${on ? "" : "pri"}" id="npSave">${on ? "Save" : "Don't pay for this booking"}</button>
-        ${on ? '<button class="sbtn" id="npClear">Pay it again</button>' : ""}
+        <button class="sbtn ${on ? "" : "pri"}" id="npSave">${full ? "Save" : "No pay at all"}</button>
+        <button class="sbtn ${on ? "" : "pri"}" id="nsSave">${sp ? "Save" : "No spiff (set pay only)"}</button>
+        ${on ? '<button class="sbtn" id="npClear">Pay it all again</button>' : ""}
         <span class="cp-msg" id="npMsg"></span>
       </div>
     </div>`;
 }
-async function saveNoPay(flag, btn){
+async function saveNoPay(flag, btn, scope){
   const lead = PANEL[11], msg = document.getElementById("npMsg");
   const reason = (document.getElementById("npReason")||{}).value || "";
   const note = ((document.getElementById("npNote")||{}).value || "").trim();
   btn.disabled = true; if(msg) msg.textContent = "Saving…";
   try{
-    await post("/api/no-pay", flag ? { admin:"session", lead_id: lead, no_pay: true, reason, note }
+    await post("/api/no-pay", flag ? { admin:"session", lead_id: lead, no_pay: true, reason, note, scope: scope || "all" }
                                    : { admin:"session", lead_id: lead, no_pay: false });
-    const list = new Set(S.data.no_pay || []);
+    const list = new Set(S.data.no_pay || []), slist = new Set(S.data.no_spiff || []);
+    list.delete(lead); slist.delete(lead);
     S.data.no_pay_reason = S.data.no_pay_reason || {}; S.data.no_pay_note = S.data.no_pay_note || {};
-    if(flag){ list.add(lead); S.data.no_pay_reason[lead] = reason; if(note) S.data.no_pay_note[lead] = note; else delete S.data.no_pay_note[lead]; }
-    else { list.delete(lead); delete S.data.no_pay_reason[lead]; delete S.data.no_pay_note[lead]; }
-    S.data.no_pay = [...list];
-    render(); drawPanel(flag ? "Marked no pay. It's out of Commission, Spiffs and Payouts." : "It pays again.");
+    if(flag){ (scope === "spiff" ? slist : list).add(lead); S.data.no_pay_reason[lead] = reason; if(note) S.data.no_pay_note[lead] = note; else delete S.data.no_pay_note[lead]; }
+    else { delete S.data.no_pay_reason[lead]; delete S.data.no_pay_note[lead]; }
+    S.data.no_pay = [...list]; S.data.no_spiff = [...slist];
+    render(); drawPanel(!flag ? "It pays again." : scope === "spiff" ? "Marked no spiff. Set pay still pays." : "Marked no pay. It's out of Commission, Spiffs and Payouts.");
   }catch(e){ btn.disabled = false; if(msg){ msg.textContent = "Didn't save: " + (e.message||e); msg.className = "cp-msg err"; } }
 }
 async function saveComplaint(flag, btn){

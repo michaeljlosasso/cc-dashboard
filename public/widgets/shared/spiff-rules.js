@@ -64,6 +64,18 @@
     return (rows || []).filter((r) => !(r[11] && (none.has(r[11]) || (r[A_DATE] >= OOT_UNPAID_FROM && out.has(r[11])))));
   }
 
+  // "No spiff" (Manny, Dec 1 2026): a booking he marks by hand still earns set
+  // pay but no spiff of any kind (same/next, QA points, team goal) — e.g. booked
+  // with terrible credit. Spiff math runs on spiffRows(payableRows(...)).
+  function noSpiff(r, ctx) {
+    return !!(r && r[11] && ((ctx && ctx.no_spiff) || []).indexOf(r[11]) !== -1);
+  }
+  function spiffRows(rows, ctx) {
+    const none = new Set((ctx && ctx.no_spiff) || []);
+    if (!none.size) return rows || [];
+    return (rows || []).filter((r) => !(r[11] && none.has(r[11])));
+  }
+
   const RULES = {
     // $rate for each booking whose appointment is the same day or the next day.
     // eLocal transfers are excluded — they're handed off, not booked, so they
@@ -163,5 +175,5 @@
   // (src/index.js) and reads globalThis.SpiffRules for the owner Payouts view.
   (typeof window !== "undefined" ? window : globalThis).SpiffRules =
     { RULES, windowFor, stackFor, evaluate, goalLine, isTransfer, qaValue, QA_POINTS,
-      OOT_UNPAID_FROM, payableRows, unpaidOot, noPay };
+      OOT_UNPAID_FROM, payableRows, unpaidOot, noPay, noSpiff, spiffRows };
 })();

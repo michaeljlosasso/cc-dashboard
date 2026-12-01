@@ -255,7 +255,7 @@ tfoot td{padding:12px;border-top:2px solid #e5e7eb;font-weight:900}
   </div>
 </div>
 
-<script src="/widgets/shared/spiff-rules.js?v=20261119"></script>
+<script src="/widgets/shared/spiff-rules.js?v=20261201"></script>
 <script>
 "use strict";
 
@@ -432,12 +432,13 @@ function compute(){
   // A programmatic spiff only pays when one is turned on for the sets week.
   // Spiffs change week to week; no window = no spiff, count shows 0.
   const win = SpiffRules.windowFor(S.data.spiff_windows, bk.sets[0], bk.sets[1]);
-  const spiffEv = SpiffRules.evaluate(win, rows, bk.sets[0], bk.sets[1]);
+  const sRows = SpiffRules.spiffRows(rows, S.data);   // minus "no spiff" bookings
+  const spiffEv = SpiffRules.evaluate(win, sRows, bk.sets[0], bk.sets[1]);
   const spiffRate = win ? win[4] : 0;
   const spiffQty = spiffEv.qty;
   // QA spiff stacks on top of the volume spiff: points × rate (shared rules).
   const qaWin = SpiffRules.stackFor(S.data.spiff_windows, bk.sets[0], bk.sets[1]);
-  const qaPts = SpiffRules.evaluate(qaWin, rows, bk.sets[0], bk.sets[1], S.data).qty;
+  const qaPts = SpiffRules.evaluate(qaWin, sRows, bk.sets[0], bk.sets[1], S.data).qty;
   const qaRate = qaWin ? qaWin[4] : 0;
 
   // manual spiffs (+ Spiff button) awarded in that window pay out too

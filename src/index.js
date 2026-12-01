@@ -549,7 +549,7 @@ const COMPLAINT_REASONS = ["Credit", "Didn't show", "Not interested", "Out of ar
 // anyway; the buyer complained. The pay rule itself is payableRows() in
 // spiff-rules.js. Shown to Manny only; agents get just the ID list (for the math).
 const SQL_NO_PAY = `
-SELECT lead_id, IFNULL(reason,'') AS reason, IFNULL(note,'') AS note
+SELECT lead_id, IFNULL(reason,'') AS reason, IFNULL(note,'') AS note, IFNULL(scope,'all') AS scope
 FROM \`${PROJECT}.leads.cc_pay_exclude\`
 `;
 const NO_PAY_REASONS = ["Bad credit, booked anyway", "Not the homeowner", "Owner won't be there", "Buyer complaint", "Duplicate", "Other"];
@@ -779,7 +779,9 @@ async function buildPayload(env, admin) {
     // Lead IDs Manny marked "no pay" (pay nothing for any week). Everyone gets the
     // list — the Commission tab computes pay in the browser and must agree with Payouts.
     // The reason and note are ADMIN ONLY (Nov 20 2026: agents don't see no-pay at all on screen).
-    no_pay: noPay.rows.map((r) => r[0]),
+    // scope 'spiff' (Manny, Dec 1 2026): set pay still pays, the booking just earns no spiff.
+    no_pay: noPay.rows.filter((r) => r[3] !== "spiff").map((r) => r[0]),
+    no_spiff: noPay.rows.filter((r) => r[3] === "spiff").map((r) => r[0]),
     ...(admin ? { no_pay_reason: Object.fromEntries(noPay.rows.map((r) => [r[0], r[1]])),
                   no_pay_note: Object.fromEntries(noPay.rows.filter((r) => r[2]).map((r) => [r[0], r[2]])) } : {}),
     // Lead IDs flagged out of territory (everyone sees the flag; note is admin-only).
@@ -907,12 +909,13 @@ async function handleAdmin(request, env, url, adminSess) {
     // same shared rules as the Commission tab (it used to count same/next-day
     // every week, spiff or not, which overstated weeks with no spiff).
     const spiffWin = SR.windowFor(payload.spiff_windows, week, weekEnd);
-    const spiffEv = SR.evaluate(spiffWin, payAppts, week, weekEnd);
+    const spiffAppts = SR.spiffRows(payAppts, payload);   // minus "no spiff" bookings
+    const spiffEv = SR.evaluate(spiffWin, spiffAppts, week, weekEnd);
     const spiffRate = spiffWin ? Number(spiffWin[4]) : 0;
     for (const [u, n] of Object.entries(spiffEv.qty)) get(u).spiff_qty += n;
     // QA spiff stacks on top (points × rate), from the same shared rules.
     const qaWin = SR.stackFor(payload.spiff_windows, week, weekEnd);
-    const qaEv = SR.evaluate(qaWin, payAppts, week, weekEnd, payload);
+    const qaEv = SR.evaluate(qaWin, spiffAppts, week, weekEnd, payload);
     const qaRate = qaWin ? Number(qaWin[4]) : 0;
     for (const [u, n] of Object.entries(qaEv.qty)) get(u).qa_points += n;
     for (const [, u, amount, , d] of payload.spiffs) {
@@ -1110,12 +1113,13 @@ async function handleAdmin(request, env, url, adminSess) {
       const reason = String(body.reason || "");
       if (reason && !NO_PAY_REASONS.includes(reason)) throw new Error("unknown reason");
       const note = String(body.note || "");
+      const scope = body.scope === "spiff" ? "spiff" : "all";
       await bq(env, `
         MERGE \`${PROJECT}.leads.cc_pay_exclude\` t
         USING (SELECT '${id}' AS lead_id) s ON t.lead_id = s.lead_id
-        WHEN MATCHED THEN UPDATE SET reason = ${reason ? sqlStr(reason, 60) : "NULL"}, note = ${note ? sqlStr(note, 500) : "NULL"}, updated_at = CURRENT_TIMESTAMP()
-        WHEN NOT MATCHED THEN INSERT (lead_id, reason, note, updated_at)
-          VALUES (s.lead_id, ${reason ? sqlStr(reason, 60) : "NULL"}, ${note ? sqlStr(note, 500) : "NULL"}, CURRENT_TIMESTAMP())
+        WHEN MATCHED THEN UPDATE SET reason = ${reason ? sqlStr(reason, 60) : "NULL"}, note = ${note ? sqlStr(note, 500) : "NULL"}, scope = '${scope}', updated_at = CURRENT_TIMESTAMP()
+        WHEN NOT MATCHED THEN INSERT (lead_id, reason, note, scope, updated_at)
+          VALUES (s.lead_id, ${reason ? sqlStr(reason, 60) : "NULL"}, ${note ? sqlStr(note, 500) : "NULL"}, '${scope}', CURRENT_TIMESTAMP())
       `);
     }
     await bustDataCache(url);
