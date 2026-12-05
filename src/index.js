@@ -490,6 +490,7 @@ WITH l AS (
   SELECT leadID, createdOnDate AS d,
          RIGHT(REGEXP_REPLACE(IFNULL(phone_home,''), r'\\D', ''), 10) AS ph,
          LOWER(TRIM(IFNULL(email_address,''))) AS em,
+         LOWER(TRIM(IFNULL(first_name,''))) AS fn, LOWER(TRIM(IFNULL(last_name,''))) AS lnm,
          CASE
            WHEN REGEXP_CONTAINS(LOWER(campaignName), r'^ges ') THEN 'ges'
            WHEN REGEXP_CONTAINS(LOWER(campaignName), r'^clear day') THEN 'clear_day'
@@ -498,6 +499,9 @@ WITH l AS (
            -- added Nov 20 2026 when the dispositions view gained these two feeds
            WHEN REGEXP_CONTAINS(LOWER(campaignName), r'^homefix') THEN 'homefix'
            WHEN REGEXP_CONTAINS(LOWER(campaignName), r'^elevated remodeling') THEN 'elevated_remodeling'
+           -- added Dec 5 2026: both were in the dispositions view but never matched here
+           WHEN REGEXP_CONTAINS(LOWER(campaignName), r'^windows & doors store') THEN 'windows_doors_store'
+           WHEN REGEXP_CONTAINS(LOWER(campaignName), r'^foundry') THEN 'foundry_home_solutions'
          END AS adv
   FROM \`${PROJECT}.leads.leads_get_all\`
   WHERE affiliateID = 212 AND IFNULL(isTest,'No') != 'Yes' AND createdOnDate >= '2026-01-01'
@@ -506,21 +510,30 @@ m AS (
   SELECT l.leadID, d.demo_status, IFNULL(d.demo_basis,'') AS basis, IFNULL(d.disposition,'') AS disposition,
          IFNULL(FORMAT_DATETIME('%Y-%m-%d %H:%M', d.appointment_at),'') AS appt_at, d.advertiser,
          IFNULL(d.sold, FALSE) AS sold, d.advertiser_id, d.record_id,
-         ABS(DATE_DIFF(d.entry_date, l.d, DAY)) AS gap
+         ABS(DATE_DIFF(d.entry_date, l.d, DAY)) AS gap,
+         CASE WHEN IFNULL(d.phone,'') != '' AND LENGTH(l.ph) = 10 AND RIGHT(d.phone,10) = l.ph THEN 0
+              WHEN IFNULL(d.email,'') != '' AND l.em != '' AND LOWER(TRIM(d.email)) = l.em THEN 1
+              ELSE 2 END AS how
   FROM l
   JOIN \`${PROJECT}.dispositions.appointment_demos\` d
     ON d.advertiser_id = l.adv
    AND ( (IFNULL(d.phone,'') != '' AND LENGTH(l.ph) = 10 AND RIGHT(d.phone,10) = l.ph)
-      OR (IFNULL(d.phone,'') = '' AND IFNULL(d.email,'') != '' AND l.em != '' AND LOWER(TRIM(d.email)) = l.em) )
+      OR (IFNULL(d.phone,'') = '' AND IFNULL(d.email,'') != '' AND l.em != '' AND LOWER(TRIM(d.email)) = l.em)
+      -- Name fallback (Dec 5 2026): a phone typo on either side (Correa 9926/9916,
+      -- Austin 388/338) or a blank phone (Walston) lost the match. Same first name,
+      -- last name within one letter, tighter 14-day window. Phone/email still win.
+      OR (l.fn != '' AND LENGTH(l.lnm) >= 3 AND LOWER(TRIM(IFNULL(d.first_name,''))) = l.fn
+          AND EDIT_DISTANCE(LOWER(TRIM(IFNULL(d.last_name,''))), l.lnm) <= 1
+          AND ABS(DATE_DIFF(d.entry_date, l.d, DAY)) <= 14) )
    AND ABS(DATE_DIFF(d.entry_date, l.d, DAY)) <= 45
   WHERE l.adv IS NOT NULL
-  QUALIFY ROW_NUMBER() OVER (PARTITION BY l.leadID ORDER BY gap, d.record_id) = 1
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY l.leadID ORDER BY how, gap, d.record_id) = 1
 )
 -- One contractor record credits ONE booking: when the same person was booked
 -- twice, the sale/demo goes to the booking nearest the contractor's date.
 SELECT leadID, demo_status, basis, disposition, appt_at, advertiser, sold
 FROM m
-QUALIFY ROW_NUMBER() OVER (PARTITION BY advertiser_id, record_id ORDER BY gap, leadID) = 1
+QUALIFY ROW_NUMBER() OVER (PARTITION BY advertiser_id, record_id ORDER BY how, gap, leadID) = 1
 `;
 
 // Address check (Manny, Nov 30 2026): did the address the setter entered match

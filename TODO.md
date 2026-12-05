@@ -203,3 +203,7 @@ book us more appointments."
 - Build chat: https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6
 
 - [x] **No spiff per booking** (Dec 1 2026, Manny): drawer Pay editor now has "No spiff (set pay only)" next to "No pay at all". Same table `leads.cc_pay_exclude`, new `scope` column ('all' | 'spiff'); payload `no_spiff`; rule `SpiffRules.spiffRows` (same/next, QA points, team goal) used by Commission, Spiffs and Payouts. Admin-only tag. First use: Shirley Coleman (Felix, Dec 1) and Rubin Smith (Bernardo, Nov 30) — terrible credit.
+
+- [x] **Demo/Sale matching widened** (Dec 5 2026, after Manny reloaded Clear Day — 86 rows, 43 demos, 10 sales): `SQL_APPT_DEMOS` now also matches **Windows & Doors Store** and **Foundry** (both were in `dispositions.appointment_demos` but never mapped — 220 + 37 bookings now show Demo/Sale), and falls back to **same first name + last name within one letter, ≤14 days** when a phone typo broke the match (Clear Day: Juan Correa 9926/9916, Thurman Austin 388/338). Phone/email matches still win.
+  - Clear Day data to raise with Spencer: notes say "Closed Won" but sold not marked (Winnie Lecky, Carrie Carter); 4 sales with no price (John Mcgee, Vinh Phan, Regina Clarke, Linda Campbell); 5 of our bookings missing from the report (Tom Weil, Kathleen Demmel, Tom Crammer, Gloria Stigman, Steve Boyer).
+  - Not mapped yet: Renuity (in the view, no campaign prefix identified); Pella / Long Home have no phone or email (can't match).
