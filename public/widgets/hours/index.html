@@ -444,7 +444,8 @@ function dispoCard(R){
     const p = per[u] = per[u] || {dh:0,deh:0,calls:0,longD:0,d2m:0,shortLong:0,dead1m:0};
     p.dh+=dh; p.deh+=deh; p.calls+=calls; p.longD+=longD; p.d2m+=d2m; p.shortLong+=shortLong; p.dead1m+=dead1m;
   }
-  const worked = {}; for(const x of R.rows) worked[x.user] = x.total;
+  const worked = {}, daysOn = {};
+  for(const x of R.rows){ worked[x.user] = x.total; daysOn[x.user] = Object.values(x.byDay).filter(h=>h>0).length; }
   const users = Object.keys(per).filter(u=>worked[u]).sort((x,y)=>(per[y].dh+per[y].deh)/worked[y]-(per[x].dh+per[x].deh)/worked[x]);
   if(!users.length) return "";
   const red = (v, on) => on ? ` style="color:#b90053;font-weight:900"` : "";
@@ -452,21 +453,22 @@ function dispoCard(R){
     const p = per[u], w = worked[u];
     const pct = Math.round((p.dh+p.deh)/w*100);
     const avg = p.calls ? Math.round(p.dh*3600/p.calls) : 0;
+    const perDay = daysOn[u] ? Math.round(p.dh*60/daysOn[u]) : 0;   // minutes on dispo per day worked
     return `<tr>
       <td class="agent-name">${esc(S.data.agents[u]||u)} <span class="sub">${esc(u)}</span></td>
       <td class="r mono">${p.calls.toLocaleString()}</td>
       <td class="r mono">${hrs(p.dh)}</td>
       <td class="r mono"${red(avg, avg>=10)}>${avg}s</td>
-      <td class="r mono"${red(p.longD, p.longD>=100)} title="${p.shortLong} of these came after a call under 60s (nothing to write up)">${p.longD}</td>
-      <td class="r mono"${red(p.d2m, p.d2m>=10)}>${p.d2m}</td>
+      <td class="r mono"${red(perDay, perDay > LIMIT.DISPO)} title="${hrs(p.dh)} hrs of dispo over ${daysOn[u]} day${daysOn[u]===1?"":"s"} worked">${perDay}m</td>
+      <td class="r mono"${red(p.d2m, p.d2m>=10)} title="${p.longD} dispos over 30s this week · ${p.shortLong} of those came after a call under 60s (nothing to write up)">${p.d2m}</td>
       <td class="r mono">${hrs(p.deh)}</td>
       <td class="r mono"${red(p.dead1m, p.dead1m>=10)}>${p.dead1m}</td>
       <td class="r mono">${hrs(w)}</td>
       <td class="r mono"${red(pct, pct>=10)}>${pct}%</td>
     </tr>`;
   }).join("");
-  const t = users.reduce((t,u)=>{const p=per[u]; t.dh+=p.dh; t.deh+=p.deh; t.calls+=p.calls; t.longD+=p.longD; t.d2m+=p.d2m; t.dead1m+=p.dead1m; t.w+=worked[u]; return t;},
-    {dh:0,deh:0,calls:0,longD:0,d2m:0,dead1m:0,w:0});
+  const t = users.reduce((t,u)=>{const p=per[u]; t.dh+=p.dh; t.deh+=p.deh; t.calls+=p.calls; t.longD+=p.longD; t.d2m+=p.d2m; t.dead1m+=p.dead1m; t.w+=worked[u]; t.days+=daysOn[u]||0; return t;},
+    {dh:0,deh:0,calls:0,longD:0,d2m:0,dead1m:0,w:0,days:0});
   return `<div class="card">
     <div class="eyebrow" style="color:#d09f00">Dispo Time</div>
     <h2 class="card-h">Dispo &amp; Dead Time — Week of ${fmt(S.week)}</h2>
@@ -475,13 +477,13 @@ function dispoCard(R){
     <table>
       <thead><tr>
         <th>Agent</th><th class="r">Calls</th><th class="r">Dispo Hrs</th><th class="r">Avg Dispo</th>
-        <th class="r">Dispos 30s+</th><th class="r">Dispos 2m+</th><th class="r">Dead Hrs</th><th class="r">Dead 1m+</th>
+        <th class="r">Dispo / Day</th><th class="r">Dispos 2m+</th><th class="r">Dead Hrs</th><th class="r">Dead 1m+</th>
         <th class="r">Hours Worked</th><th class="r">Dispo + Dead %</th>
       </tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr>
         <td>Total</td><td class="r mono">${t.calls.toLocaleString()}</td><td class="r mono">${hrs(t.dh)}</td>
-        <td class="r mono">${t.calls?Math.round(t.dh*3600/t.calls):0}s</td><td class="r mono">${t.longD}</td><td class="r mono">${t.d2m}</td>
+        <td class="r mono">${t.calls?Math.round(t.dh*3600/t.calls):0}s</td><td class="r mono">${t.days?Math.round(t.dh*60/t.days):0}m</td><td class="r mono">${t.d2m}</td>
         <td class="r mono">${hrs(t.deh)}</td><td class="r mono">${t.dead1m}</td><td class="r mono">${hrs(t.w)}</td>
         <td class="r mono">${t.w?Math.round((t.dh+t.deh)/t.w*100):0}%</td>
       </tr></tfoot>
