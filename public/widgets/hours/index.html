@@ -196,14 +196,14 @@ tr.agent-row{cursor:pointer}
 tr.agent-row .caret{display:inline-block;width:14px;color:#c4c8cf;transition:transform 140ms ease;font-size:.7rem}
 tr.agent-row.open .caret{transform:rotate(90deg);color:var(--ll-purple)}
 tr.agent-row.open td{background:rgba(138,86,243,.04)}
-tr.bk-row td{border-top:none;padding:2px 12px 12px;vertical-align:top;background:rgba(138,86,243,.04)}
-tr.bk-row:hover{background:transparent}
-.bk{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:.78rem;font-weight:750;color:var(--muted)}
-.bk b{font-weight:900;color:#3f3f46}
-.bk .over{color:#b90053}
-.bk .over b{color:#b90053}
-.bk span,.bk-lbl span{display:block;height:1.3rem;line-height:1.3rem}
-.bk-lbl{display:flex;flex-direction:column;gap:2px;font-size:.7rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding-left:14px}
+tr.bk-line td{border-top:1px dashed #eceaf3;padding:6px 12px;font-size:.8rem;font-weight:800;color:#3f3f46;background:rgba(138,86,243,.035)}
+tr.bk-line.first td{border-top:none}
+tr.bk-line.last td{padding-bottom:10px}
+tr.bk-line td.bk-lbl{padding-left:26px;font-size:.7rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+tr.bk-line td.over{color:#b90053;font-weight:900}
+tr.bk-line td.zero{color:#d1d5db}
+tr.bk-line:hover td{background:rgba(138,86,243,.12)}
+tr.bk-line:hover td.bk-lbl{color:var(--ll-purple)}
 .bk-legend{font-size:.78rem;font-weight:800;color:var(--muted);margin-left:10px}
 .bk-legend .red{color:#b90053}
 .xall{background:none;border:none;cursor:pointer;font-family:"Nunito";font-size:.78rem;font-weight:850;color:var(--ll-purple);padding:0;margin-left:10px}
@@ -466,31 +466,26 @@ function breakDays(){
   return out;
 }
 const mins = m => m>=0.5 ? Math.round(m)+"m" : "—";
-function bkCell(o){
-  if(!o) return `<td class="r"><div class="bk"><span class="zero">—</span></div></td>`;
-  const line = (v, over) => `<span class="${over?"over":""}"><b>${mins(v)}</b></span>`;
-  return `<td class="r"><div class="bk">
-    ${line(o.LUNCH, o.LUNCH > LIMIT.LUNCH + GRACE)}
-    ${line(o.BRK, o.BRK > LIMIT.BRK + GRACE)}
-    ${line(o.ADMIN, false)}
-    ${line(o.OTHER, false)}
-  </div></td>`;
-}
-function bkWeekCell(days, ds){
-  const t = {LUNCH:0,BRK:0,ADMIN:0,OTHER:0};
-  for(const d of ds){ const o = days && days[d]; if(!o) continue;
-    for(const k of ["LUNCH","BRK","ADMIN","OTHER"]) t[k]+=o[k]; }
-  return `<td class="r"><div class="bk">
-    <span><b>${mins(t.LUNCH)}</b></span><span><b>${mins(t.BRK)}</b></span>
-    <span><b>${mins(t.ADMIN)}</b></span><span><b>${mins(t.OTHER)}</b></span>
-  </div></td>`;
+// One table row per break code, so every number sits in its day's column.
+const BK_LINES = [["LUNCH","Lunch",LIMIT.LUNCH],["BRK","Break",LIMIT.BRK],["ADMIN","Admin",null],["OTHER","Other",null]];
+function bkRows(days, ds){
+  return BK_LINES.map(([k, lbl, lim], i) => {
+    let tot = 0;
+    const cells = ds.map(d => {
+      const o = days && days[d]; const v = o ? o[k] : 0; tot += v;
+      const over = lim != null && v > lim + GRACE;
+      return `<td class="r mono${over?" over":""}${v>=0.5?"":" zero"}">${mins(v)}</td>`;
+    }).join("");
+    return `<tr class="bk-line${i===0?" first":""}${i===BK_LINES.length-1?" last":""}">
+      <td class="bk-lbl">${lbl}</td>${cells}<td class="r mono">${mins(tot)}</td></tr>`;
+  }).join("");
 }
 
 function tableCard(R){
   const head = R.days.map((d,i)=>`<th class="r">${DAYS[i]} <span class="sub">${fmt(d).split(" ")[1]}</span></th>`).join("");
   const BD = breakDays();
   const rows = R.rows.map(x=>`
-    <tr class="agent-row${S.open.has(x.user)?" open":""}" data-u="${esc(x.user)}" title="Click to see lunch and breaks by day">
+    <tr class="agent-row${S.open.has(x.user)?" open":""}" data-u="${esc(x.user)}">
       <td class="agent-name"><span class="caret">▶</span>${esc(x.name)} <span class="sub">${esc(x.user)}</span></td>
       ${R.days.map(d=>{
         const v = x.byDay[d], aj = x.adjDay[d];
@@ -500,11 +495,7 @@ function tableCard(R){
         return `<td class="r mono adj" title="${esc(tip)}">${hrs(v||0)}</td>`;
       }).join("")}
       <td class="r mono" style="font-weight:900">${hrs(x.total)}</td>
-    </tr>${S.open.has(x.user) ? `<tr class="bk-row">
-      <td><div class="bk-lbl"><span>Lunch</span><span>Break</span><span>Admin</span><span>Other</span></div></td>
-      ${R.days.map(d=>bkCell((BD[x.user]||{})[d])).join("")}
-      ${bkWeekCell(BD[x.user], R.days)}
-    </tr>` : ""}`).join("");
+    </tr>${S.open.has(x.user) ? bkRows(BD[x.user], R.days) : ""}`).join("");
   const totByDay = R.days.map(d=>R.rows.reduce((a,x)=>a+(x.byDay[d]||0),0));
   const totH = R.rows.reduce((a,x)=>a+x.total,0);
 
