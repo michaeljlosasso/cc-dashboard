@@ -645,6 +645,28 @@ GROUP BY a.user, d, code
 ORDER BY d
 `;
 
+// Dispo + dead time per user per day (Manny, Dec 9 2026). Neither is a pause
+// code, so they never showed as a break: dispo = time on the disposition screen
+// after a call, dead = customer already hung up but the agent hasn't closed it.
+// long_dispo counts dispos of 30s+; short_call_long_dispo = 30s+ dispo after a
+// call with under 60s of talk (nothing to write up).
+const SQL_DISPO = `
+SELECT
+  a.user,
+  FORMAT_DATE('%Y-%m-%d', DATE(a.event_time)) AS d,
+  ROUND(SUM(IFNULL(a.dispo_sec,0))/3600.0, 3) AS dispo_h,
+  ROUND(SUM(IFNULL(a.dead_sec,0))/3600.0, 3) AS dead_h,
+  COUNTIF(IFNULL(a.dispo_sec,0) > 0) AS calls,
+  COUNTIF(IFNULL(a.dispo_sec,0) >= 30) AS long_dispo,
+  COUNTIF(IFNULL(a.dispo_sec,0) >= 120) AS dispo_2m,
+  COUNTIF(IFNULL(a.dispo_sec,0) >= 30 AND IFNULL(a.talk_sec,0) < 60) AS short_call_long_dispo,
+  COUNTIF(IFNULL(a.dead_sec,0) >= 60) AS dead_1m
+FROM \`${PROJECT}.vicidial.vicidial_agent_log\` a
+WHERE REGEXP_CONTAINS(a.user, r'${AGENT_RE}') AND a.user NOT IN ${EXCLUDED_USERS}
+GROUP BY a.user, d
+ORDER BY d
+`;
+
 const SQL_AGENTS = `
 SELECT user, ANY_VALUE(full_name) AS full_name
 FROM \`${PROJECT}.vicidial.vicidial_users\`
@@ -705,7 +727,7 @@ async function buildPayload(env, admin) {
   // Prefer setter-map attribution; fall back to phone-match-only if the
   // appt_setter_map table doesn't exist yet.
   const apptsPromise = bq(env, SQL_APPTS_V2).catch(() => bq(env, SQL_APPTS));
-  const [appts, hours, agents, meta, spiffs, config, breaks, windows, apptQa, apptSms, qaOverride, spiffTypes, territory, apptManual, comments, complaints, apptDemos, noPay, apptAddr] = await Promise.all([
+  const [appts, hours, agents, meta, spiffs, config, breaks, windows, apptQa, apptSms, qaOverride, spiffTypes, territory, apptManual, comments, complaints, apptDemos, noPay, apptAddr, dispo] = await Promise.all([
     apptsPromise,
     bq(env, SQL_HOURS),
     bq(env, SQL_AGENTS),
@@ -726,6 +748,7 @@ async function buildPayload(env, admin) {
     bq(env, SQL_APPT_DEMOS).catch(() => ({ rows: [] })),
     bq(env, SQL_NO_PAY).catch(() => ({ rows: [] })),
     bq(env, SQL_APPT_ADDRESS).catch(() => ({ rows: [] })),
+    bq(env, SQL_DISPO).catch(() => ({ rows: [] })),
   ]);
 
   const agentMap = {};
@@ -765,6 +788,8 @@ async function buildPayload(env, admin) {
     spiffs: spiffs.rows.map((r) => [r[0], r[1], Number(r[2]), r[3], r[4]]),
     // [user, date, code, hours]
     breaks: breaks.rows.map((r) => [r[0], r[1], r[2], Number(r[3]), Number(r[4] || 0), Number(r[5] || 0)]),
+    // [user, date, dispo_h, dead_h, calls, long_dispo(30s+), dispo_2m, short_call_long_dispo, dead_1m]
+    dispo: dispo.rows.map((r) => [r[0], r[1], ...r.slice(2).map((x) => Number(x || 0))]),
     // [id, kind, start_date, end_date, rate, note, threshold|null, type_id]
     spiff_windows: windows.rows.map((r) => [r[0], r[1], r[2], r[3], Number(r[4]), r[5],
       r[6] === null || r[6] === undefined ? null : Number(r[6]), r[7] || ""]),
