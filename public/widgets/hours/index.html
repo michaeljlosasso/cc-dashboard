@@ -202,6 +202,7 @@ tr.bk-row:hover{background:transparent}
 .bk b{font-weight:900;color:#3f3f46}
 .bk .over{color:#b90053}
 .bk .over b{color:#b90053}
+.bk span,.bk-lbl span{display:block;height:1.3rem;line-height:1.3rem}
 .bk-lbl{display:flex;flex-direction:column;gap:2px;font-size:.7rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding-left:14px}
 .bk-legend{font-size:.78rem;font-weight:800;color:var(--muted);margin-left:10px}
 .bk-legend .red{color:#b90053}
@@ -266,7 +267,7 @@ const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 
 const S = { data:null, err:null, week:null, weeks:[], open:new Set() };
 // Daily break limits (Manny, Dec 9 2026). Over = red in the drill-down.
-const LIMIT = { LUNCH:60, BRK:30, ONE_BRK:30 };   // minutes — one break can use the whole 30
+const LIMIT = { LUNCH:60, BRK:30 };   // minutes per day
 const GRACE = 5;   // red only past limit + 5m, so a 62-minute lunch isn't flagged
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -457,40 +458,31 @@ function kpis(R){
 
 /* Break minutes per user per day per code, plus longest single pause. */
 function breakDays(){
-  const out = {}; // u -> d -> {LUNCH,BRK,ADMIN,OTHER (min), maxBrk, maxLunch}
-  for(const [u,d,code,h,mx] of (S.data.breaks||[])){
-    const o = ((out[u] = out[u]||{})[d] = out[u][d] || {LUNCH:0,BRK:0,ADMIN:0,OTHER:0,maxBrk:0,maxLunch:0});
+  const out = {}; // u -> d -> {LUNCH,BRK,ADMIN,OTHER} minutes
+  for(const [u,d,code,h] of (S.data.breaks||[])){
+    const o = ((out[u] = out[u]||{})[d] = out[u][d] || {LUNCH:0,BRK:0,ADMIN:0,OTHER:0});
     o[code] = (o[code]||0) + h*60;
-    if(code==="BRK" || code==="OTHER") o.maxBrk = Math.max(o.maxBrk, mx||0);
-    if(code==="LUNCH") o.maxLunch = Math.max(o.maxLunch, mx||0);
   }
   return out;
 }
 const mins = m => m>=0.5 ? Math.round(m)+"m" : "—";
 function bkCell(o){
   if(!o) return `<td class="r"><div class="bk"><span class="zero">—</span></div></td>`;
-  const brk = o.BRK + o.OTHER;
-  const line = (v, over, tip) => `<span class="${over?"over":""}"${tip?` title="${esc(tip)}"`:""}><b>${mins(v)}</b></span>`;
+  const line = (v, over) => `<span class="${over?"over":""}"><b>${mins(v)}</b></span>`;
   return `<td class="r"><div class="bk">
-    ${line(o.LUNCH, o.LUNCH > LIMIT.LUNCH + GRACE, `Lunch total · longest single lunch ${Math.round(o.maxLunch)}m`)}
-    ${line(brk, brk > LIMIT.BRK + GRACE, "All breaks that day, added up")}
-    ${line(o.maxBrk, o.maxBrk > LIMIT.ONE_BRK + GRACE, "Longest single break that day")}
-    ${line(o.ADMIN, false, "Admin pause time")}
+    ${line(o.LUNCH, o.LUNCH > LIMIT.LUNCH + GRACE)}
+    ${line(o.BRK, o.BRK > LIMIT.BRK + GRACE)}
+    ${line(o.ADMIN, false)}
+    ${line(o.OTHER, false)}
   </div></td>`;
 }
 function bkWeekCell(days, ds){
-  const t = {LUNCH:0,BRK:0,ADMIN:0,OTHER:0,maxBrk:0,maxLunch:0};
-  let overL = 0, overB = 0;
+  const t = {LUNCH:0,BRK:0,ADMIN:0,OTHER:0};
   for(const d of ds){ const o = days && days[d]; if(!o) continue;
-    for(const k of ["LUNCH","BRK","ADMIN","OTHER"]) t[k]+=o[k];
-    t.maxBrk = Math.max(t.maxBrk, o.maxBrk);
-    overL += Math.max(0, o.LUNCH - LIMIT.LUNCH); overB += Math.max(0, o.BRK + o.OTHER - LIMIT.BRK); }
-  const over = overL + overB;
+    for(const k of ["LUNCH","BRK","ADMIN","OTHER"]) t[k]+=o[k]; }
   return `<td class="r"><div class="bk">
-    <span><b>${mins(t.LUNCH)}</b></span>
-    <span><b>${mins(t.BRK+t.OTHER)}</b></span>
-    <span class="${over>=1?"over":""}" title="Lunch over ${LIMIT.LUNCH}m + breaks over ${LIMIT.BRK}m each day, added up for the week"><b>${over>=1?(over/60).toFixed(1)+"h over":"—"}</b></span>
-    <span><b>${mins(t.ADMIN)}</b></span>
+    <span><b>${mins(t.LUNCH)}</b></span><span><b>${mins(t.BRK)}</b></span>
+    <span><b>${mins(t.ADMIN)}</b></span><span><b>${mins(t.OTHER)}</b></span>
   </div></td>`;
 }
 
@@ -509,7 +501,7 @@ function tableCard(R){
       }).join("")}
       <td class="r mono" style="font-weight:900">${hrs(x.total)}</td>
     </tr>${S.open.has(x.user) ? `<tr class="bk-row">
-      <td><div class="bk-lbl"><span>Lunch</span><span>Breaks</span><span>Longest break</span><span>Admin</span></div></td>
+      <td><div class="bk-lbl"><span>Lunch</span><span>Break</span><span>Admin</span><span>Other</span></div></td>
       ${R.days.map(d=>bkCell((BD[x.user]||{})[d])).join("")}
       ${bkWeekCell(BD[x.user], R.days)}
     </tr>` : ""}`).join("");
@@ -521,7 +513,7 @@ function tableCard(R){
     <h2 class="card-h">Hours by Agent — Week of ${fmt(S.week)}</h2>
     <p class="card-sub">Daily login span per agent${R.anyAdj
       ? `<span class="adj-legend"><span class="dot"></span>manually adjusted — hover for the reason</span>`
-      : ""}<span class="bk-legend">Click a name for lunch &amp; breaks by day · <span class="red">red</span> = lunch over ${LIMIT.LUNCH}m, breaks over ${LIMIT.BRK}m a day, or one break over ${LIMIT.ONE_BRK}m (5m grace)</span><button class="xall" id="xAll">${R.rows.length && R.rows.every(x=>S.open.has(x.user)) ? "Collapse all" : "Expand all"}</button></p>
+      : ""}<span class="bk-legend">Click a name for lunch &amp; breaks by day · <span class="red">red</span> = lunch over ${LIMIT.LUNCH}m or break over ${LIMIT.BRK}m a day (5m grace)</span><button class="xall" id="xAll">${R.rows.length && R.rows.every(x=>S.open.has(x.user)) ? "Collapse all" : "Expand all"}</button></p>
     <div class="tbl-scroll" style="margin-top:14px">
     <table>
       <thead><tr><th>Agent</th>${head}<th class="r">Total Hrs</th></tr></thead>
