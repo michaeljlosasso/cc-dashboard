@@ -191,6 +191,21 @@ tfoot td{padding:12px;border-top:2px solid #e5e7eb;font-weight:900}
   background-size:200% 100%;animation:sh 1.3s infinite;border-radius:8px;
 }
 @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+/* ---- daily break drill-down (Dec 9 2026) ---- */
+tr.agent-row{cursor:pointer}
+tr.agent-row .caret{display:inline-block;width:14px;color:#c4c8cf;transition:transform 140ms ease;font-size:.7rem}
+tr.agent-row.open .caret{transform:rotate(90deg);color:var(--ll-purple)}
+tr.agent-row.open td{background:rgba(138,86,243,.04)}
+tr.bk-row td{border-top:none;padding:2px 12px 12px;vertical-align:top;background:rgba(138,86,243,.04)}
+tr.bk-row:hover{background:transparent}
+.bk{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:.78rem;font-weight:750;color:var(--muted)}
+.bk b{font-weight:900;color:#3f3f46}
+.bk .over{color:#b90053}
+.bk .over b{color:#b90053}
+.bk-lbl{display:flex;flex-direction:column;gap:2px;font-size:.7rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding-left:14px}
+.bk-legend{font-size:.78rem;font-weight:800;color:var(--muted);margin-left:10px}
+.bk-legend .red{color:#b90053}
+.xall{background:none;border:none;cursor:pointer;font-family:"Nunito";font-size:.78rem;font-weight:850;color:var(--ll-purple);padding:0;margin-left:10px}
 </style>
 </head>
 <body>
@@ -249,7 +264,10 @@ const HOURLY_RATE = 5.0;
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 
-const S = { data:null, err:null, week:null, weeks:[] };
+const S = { data:null, err:null, week:null, weeks:[], open:new Set() };
+// Daily break limits (Manny, Dec 9 2026). Over = red in the drill-down.
+const LIMIT = { LUNCH:60, BRK:30, ONE_BRK:30 };   // minutes — one break can use the whole 30
+const GRACE = 5;   // red only past limit + 5m, so a 62-minute lunch isn't flagged
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const parse = s => { const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); };
@@ -347,6 +365,12 @@ function render(){
   }
   const R = compute();
   c.innerHTML = kpis(R) + tableCard(R) + breaksCard(R);
+  c.querySelectorAll("tr.agent-row").forEach(tr => tr.onclick = () => {
+    const u = tr.dataset.u; S.open.has(u) ? S.open.delete(u) : S.open.add(u); render();
+  });
+  const xa = document.getElementById("xAll");
+  if(xa) xa.onclick = () => { const all = R.rows.every(x=>S.open.has(x.user));
+    R.rows.forEach(x => all ? S.open.delete(x.user) : S.open.add(x.user)); render(); };
 }
 
 function breaksCard(R){
@@ -431,11 +455,51 @@ function kpis(R){
   </div>`;
 }
 
+/* Break minutes per user per day per code, plus longest single pause. */
+function breakDays(){
+  const out = {}; // u -> d -> {LUNCH,BRK,ADMIN,OTHER (min), maxBrk, maxLunch}
+  for(const [u,d,code,h,mx] of (S.data.breaks||[])){
+    const o = ((out[u] = out[u]||{})[d] = out[u][d] || {LUNCH:0,BRK:0,ADMIN:0,OTHER:0,maxBrk:0,maxLunch:0});
+    o[code] = (o[code]||0) + h*60;
+    if(code==="BRK" || code==="OTHER") o.maxBrk = Math.max(o.maxBrk, mx||0);
+    if(code==="LUNCH") o.maxLunch = Math.max(o.maxLunch, mx||0);
+  }
+  return out;
+}
+const mins = m => m>=0.5 ? Math.round(m)+"m" : "—";
+function bkCell(o){
+  if(!o) return `<td class="r"><div class="bk"><span class="zero">—</span></div></td>`;
+  const brk = o.BRK + o.OTHER;
+  const line = (v, over, tip) => `<span class="${over?"over":""}"${tip?` title="${esc(tip)}"`:""}><b>${mins(v)}</b></span>`;
+  return `<td class="r"><div class="bk">
+    ${line(o.LUNCH, o.LUNCH > LIMIT.LUNCH + GRACE, `Lunch total · longest single lunch ${Math.round(o.maxLunch)}m`)}
+    ${line(brk, brk > LIMIT.BRK + GRACE, "All breaks that day, added up")}
+    ${line(o.maxBrk, o.maxBrk > LIMIT.ONE_BRK + GRACE, "Longest single break that day")}
+    ${line(o.ADMIN, false, "Admin pause time")}
+  </div></td>`;
+}
+function bkWeekCell(days, ds){
+  const t = {LUNCH:0,BRK:0,ADMIN:0,OTHER:0,maxBrk:0,maxLunch:0};
+  let overL = 0, overB = 0;
+  for(const d of ds){ const o = days && days[d]; if(!o) continue;
+    for(const k of ["LUNCH","BRK","ADMIN","OTHER"]) t[k]+=o[k];
+    t.maxBrk = Math.max(t.maxBrk, o.maxBrk);
+    overL += Math.max(0, o.LUNCH - LIMIT.LUNCH); overB += Math.max(0, o.BRK + o.OTHER - LIMIT.BRK); }
+  const over = overL + overB;
+  return `<td class="r"><div class="bk">
+    <span><b>${mins(t.LUNCH)}</b></span>
+    <span><b>${mins(t.BRK+t.OTHER)}</b></span>
+    <span class="${over>=1?"over":""}" title="Lunch over ${LIMIT.LUNCH}m + breaks over ${LIMIT.BRK}m each day, added up for the week"><b>${over>=1?(over/60).toFixed(1)+"h over":"—"}</b></span>
+    <span><b>${mins(t.ADMIN)}</b></span>
+  </div></td>`;
+}
+
 function tableCard(R){
   const head = R.days.map((d,i)=>`<th class="r">${DAYS[i]} <span class="sub">${fmt(d).split(" ")[1]}</span></th>`).join("");
+  const BD = breakDays();
   const rows = R.rows.map(x=>`
-    <tr>
-      <td class="agent-name">${esc(x.name)} <span class="sub">${esc(x.user)}</span></td>
+    <tr class="agent-row${S.open.has(x.user)?" open":""}" data-u="${esc(x.user)}" title="Click to see lunch and breaks by day">
+      <td class="agent-name"><span class="caret">▶</span>${esc(x.name)} <span class="sub">${esc(x.user)}</span></td>
       ${R.days.map(d=>{
         const v = x.byDay[d], aj = x.adjDay[d];
         if(!aj) return `<td class="r mono${v?"":" zero"}">${v?hrs(v):"—"}</td>`;
@@ -444,7 +508,11 @@ function tableCard(R){
         return `<td class="r mono adj" title="${esc(tip)}">${hrs(v||0)}</td>`;
       }).join("")}
       <td class="r mono" style="font-weight:900">${hrs(x.total)}</td>
-    </tr>`).join("");
+    </tr>${S.open.has(x.user) ? `<tr class="bk-row">
+      <td><div class="bk-lbl"><span>Lunch</span><span>Breaks</span><span>Longest break</span><span>Admin</span></div></td>
+      ${R.days.map(d=>bkCell((BD[x.user]||{})[d])).join("")}
+      ${bkWeekCell(BD[x.user], R.days)}
+    </tr>` : ""}`).join("");
   const totByDay = R.days.map(d=>R.rows.reduce((a,x)=>a+(x.byDay[d]||0),0));
   const totH = R.rows.reduce((a,x)=>a+x.total,0);
 
@@ -453,7 +521,7 @@ function tableCard(R){
     <h2 class="card-h">Hours by Agent — Week of ${fmt(S.week)}</h2>
     <p class="card-sub">Daily login span per agent${R.anyAdj
       ? `<span class="adj-legend"><span class="dot"></span>manually adjusted — hover for the reason</span>`
-      : ""}</p>
+      : ""}<span class="bk-legend">Click a name for lunch &amp; breaks by day · <span class="red">red</span> = lunch over ${LIMIT.LUNCH}m, breaks over ${LIMIT.BRK}m a day, or one break over ${LIMIT.ONE_BRK}m (5m grace)</span><button class="xall" id="xAll">${R.rows.length && R.rows.every(x=>S.open.has(x.user)) ? "Collapse all" : "Expand all"}</button></p>
     <div class="tbl-scroll" style="margin-top:14px">
     <table>
       <thead><tr><th>Agent</th>${head}<th class="r">Total Hrs</th></tr></thead>

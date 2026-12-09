@@ -634,7 +634,10 @@ SELECT
     WHEN 'ADMIN' THEN 'ADMIN'
     ELSE 'OTHER'
   END AS code,
-  ROUND(SUM(IFNULL(a.pause_sec,0))/3600.0, 2) AS hrs
+  ROUND(SUM(IFNULL(a.pause_sec,0))/3600.0, 2) AS hrs,
+  -- longest single pause + how many (Dec 9 2026: daily break drill-down on Hours)
+  ROUND(MAX(IFNULL(a.pause_sec,0))/60.0) AS max_min,
+  COUNTIF(IFNULL(a.pause_sec,0) >= 60) AS n
 FROM \`${PROJECT}.vicidial.vicidial_agent_log\` a
 WHERE REGEXP_CONTAINS(a.user, r'${AGENT_RE}') AND a.user NOT IN ${EXCLUDED_USERS}
   AND IFNULL(a.pause_sec,0) > 0
@@ -761,7 +764,7 @@ async function buildPayload(env, admin) {
     // [id, agent_user, amount, note, award_date]
     spiffs: spiffs.rows.map((r) => [r[0], r[1], Number(r[2]), r[3], r[4]]),
     // [user, date, code, hours]
-    breaks: breaks.rows.map((r) => [r[0], r[1], r[2], Number(r[3])]),
+    breaks: breaks.rows.map((r) => [r[0], r[1], r[2], Number(r[3]), Number(r[4] || 0), Number(r[5] || 0)]),
     // [id, kind, start_date, end_date, rate, note, threshold|null, type_id]
     spiff_windows: windows.rows.map((r) => [r[0], r[1], r[2], r[3], Number(r[4]), r[5],
       r[6] === null || r[6] === undefined ? null : Number(r[6]), r[7] || ""]),
