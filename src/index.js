@@ -203,7 +203,14 @@ const JUNK_LEAD_SQL = `
     AND leadID NOT IN (SELECT lead_id FROM \`${PROJECT}.leads.cc_appt_exclude\`)
     AND REGEXP_REPLACE(IFNULL(phone_home,''), r'\\D', '') NOT IN ${TEST_PHONES}
     AND LOWER(TRIM(CONCAT(IFNULL(first_name,''), ' ', IFNULL(last_name,''))))
-        NOT IN ('n a', 'na', 'test test', 'test', 'a a')`;
+        NOT IN ('n a', 'na', 'test test', 'test', 'a a')
+    -- eLocal call-revenue placeholders (Dec 11 2026): since Dec 9 an automation
+    -- (posts from 54.68.110.200) files each paid eLocal call as a lead named
+    -- "elocal Bath Calls" / "elocal Roofing Call" in the eLocal Transfers
+    -- campaigns to book the revenue. They are not setter bookings; phone-match
+    -- was crediting them to whoever last dialed that number (and doubling real
+    -- transfers the setter already posted). Jon caught it.
+    AND LOWER(TRIM(IFNULL(first_name,''))) != 'elocal'`;
 
 // Appointments = sold affiliate-212 (HomeLynk CC) leads. appt_setter is not
 // synced to BigQuery, so attribution priority is:
