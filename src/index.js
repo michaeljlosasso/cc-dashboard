@@ -805,9 +805,12 @@ async function buildPayload(env, admin) {
     // logged and why. brk_cut = hours of breaks over the cap, not paid.
     hours: hours.rows.map((r) => [
       r[0], r[1], Number(r[2]), Number(r[3]),
-      Number(r[4]), Number(r[5]), r[6] || "", Number(r[7] || 0),
+      Number(r[4]), Number(r[5]), r[6] || "", admin ? Number(r[7] || 0) : 0,
     ]),
-    break_cap: { min: BREAK_CAP_MIN, from: BREAK_CAP_FROM },
+    // ADMIN ONLY (Manny, Dec 11 2026): agents see their capped hours and the red
+    // break minutes, but nothing on their screen says time wasn't paid — no
+    // brk_cut, no cap note. The paid number itself (login_hours) is the same for all.
+    ...(admin ? { break_cap: { min: BREAK_CAP_MIN, from: BREAK_CAP_FROM } } : {}),
     // [id, agent_user, amount, note, award_date]
     spiffs: spiffs.rows.map((r) => [r[0], r[1], Number(r[2]), r[3], r[4]]),
     // [user, date, code, hours]

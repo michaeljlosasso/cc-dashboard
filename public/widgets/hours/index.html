@@ -418,7 +418,7 @@ function breaksCard(R){
   return `<div class="card">
     <div class="eyebrow" style="color:#8a56f3">Break Time</div>
     <h2 class="card-h">Breaks by Agent — Week of ${fmt(S.week)}</h2>
-    <p class="card-sub">Paused time by code · ${S.data.break_cap && b >= S.data.break_cap.from ? `breaks are paid up to ${S.data.break_cap.min} minutes a day` : "breaks are paid"}, logged-out time is not</p>
+    <p class="card-sub">Paused time by code${S.data.break_cap && b >= S.data.break_cap.from ? ` · breaks are paid up to ${S.data.break_cap.min} minutes a day` : ""} · logged-out time is not paid</p>
     <div class="tbl-scroll" style="margin-top:14px">
     <table>
       <thead><tr>
