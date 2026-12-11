@@ -594,6 +594,10 @@ WHERE NOT in_territory
 // dead time are NOT capped (yet). A manual 'set' adjustment still wins outright.
 const BREAK_CAP_MIN = 50;
 const BREAK_CAP_FROM = "2026-12-07";
+// Dispo cap (Manny, Dec 11 2026): time on the disposition screen is paid up to
+// DISPO_CAP_MIN minutes a day, same start week and same mechanics as the break
+// cap. The other three setters run ~26m of dispo a day; Felix ran ~89m.
+const DISPO_CAP_MIN = 45;
 const SQL_HOURS = `
 WITH logged AS (
   SELECT
@@ -609,16 +613,19 @@ WITH logged AS (
   GROUP BY a.user, d
 ),
 brk AS (
-  SELECT a.user, DATE(a.event_time) AS d, SUM(IFNULL(a.pause_sec,0))/60.0 AS brk_min
+  SELECT a.user, DATE(a.event_time) AS d,
+    SUM(IF(UPPER(IFNULL(NULLIF(TRIM(a.sub_status),''), IFNULL(NULLIF(TRIM(a.pause_type),''),'OTHER'))) = 'BRK',
+           IFNULL(a.pause_sec,0), 0))/60.0 AS brk_min,
+    SUM(IFNULL(a.dispo_sec,0))/60.0 AS dispo_min
   FROM \`${PROJECT}.vicidial.vicidial_agent_log\` a
   WHERE REGEXP_CONTAINS(a.user, r'${AGENT_RE}') AND a.user NOT IN ${EXCLUDED_USERS}
     AND DATE(a.event_time) >= DATE '${BREAK_CAP_FROM}'
-    AND UPPER(IFNULL(NULLIF(TRIM(a.sub_status),''), IFNULL(NULLIF(TRIM(a.pause_type),''),'OTHER'))) = 'BRK'
   GROUP BY a.user, d
 ),
 capped AS (
   SELECT l.*,
-    LEAST(l.login_hours, ROUND(GREATEST(IFNULL(b.brk_min, 0) - ${BREAK_CAP_MIN}, 0)/60.0, 2)) AS brk_cut
+    LEAST(l.login_hours, ROUND(GREATEST(IFNULL(b.brk_min, 0) - ${BREAK_CAP_MIN}, 0)/60.0, 2)) AS brk_cut,
+    ROUND(GREATEST(IFNULL(b.dispo_min, 0) - ${DISPO_CAP_MIN}, 0)/60.0, 2) AS dispo_cut
   FROM logged l LEFT JOIN brk b ON b.user = l.user AND b.d = l.d
 ),
 adj AS (
@@ -631,15 +638,16 @@ SELECT
   FORMAT_DATE('%Y-%m-%d', COALESCE(l.d, j.d)) AS d,
   ROUND(CASE
     WHEN j.mode = 'set' THEN j.hours
-    WHEN j.mode = 'add' THEN IFNULL(l.login_hours, 0) - IFNULL(l.brk_cut, 0) + j.hours
-    ELSE IFNULL(l.login_hours, 0) - IFNULL(l.brk_cut, 0)
+    WHEN j.mode = 'add' THEN GREATEST(IFNULL(l.login_hours, 0) - IFNULL(l.brk_cut, 0) - IFNULL(l.dispo_cut, 0), 0) + j.hours
+    ELSE GREATEST(IFNULL(l.login_hours, 0) - IFNULL(l.brk_cut, 0) - IFNULL(l.dispo_cut, 0), 0)
   END, 2) AS login_hours,
   IFNULL(l.calls, 0) AS calls,
   IF(j.user IS NULL, 0, 1) AS adjusted,
   ROUND(IFNULL(l.login_hours, 0), 2) AS logged_hours,
   IFNULL(j.note, '') AS adj_note,
   -- hours of breaks over the cap that were taken off (0 when a 'set' adjustment overrides the day)
-  IF(j.mode = 'set', 0, IFNULL(l.brk_cut, 0)) AS brk_cut
+  IF(j.mode = 'set', 0, IFNULL(l.brk_cut, 0)) AS brk_cut,
+  IF(j.mode = 'set', 0, IFNULL(l.dispo_cut, 0)) AS dispo_cut
 FROM capped l
 FULL OUTER JOIN adj j ON l.user = j.user AND l.d = j.d
 ORDER BY d
@@ -799,18 +807,18 @@ async function buildPayload(env, admin) {
     appt_qa: Object.fromEntries(apptQa.rows.map((r) => [r[0], [
       r[1], r[2], r[3], r[4], r[5], r[6], Number(r[7]), r[8],
     ]])),
-    // [user, date, login_hours, calls, adjusted, logged_hours, adj_note, brk_cut]
-    // login_hours is the PAID number (adjustments and the break cap already
-    // applied); columns 4-7 exist so the Hours widget can show what was really
-    // logged and why. brk_cut = hours of breaks over the cap, not paid.
+    // [user, date, login_hours, calls, adjusted, logged_hours, adj_note, brk_cut, dispo_cut]
+    // login_hours is the PAID number (adjustments and the break + dispo caps
+    // already applied); columns 4-8 exist so the Hours widget can show what was
+    // really logged and why. brk_cut / dispo_cut = hours over each cap, not paid.
     hours: hours.rows.map((r) => [
       r[0], r[1], Number(r[2]), Number(r[3]),
-      Number(r[4]), Number(r[5]), r[6] || "", admin ? Number(r[7] || 0) : 0,
+      Number(r[4]), Number(r[5]), r[6] || "", admin ? Number(r[7] || 0) : 0, admin ? Number(r[8] || 0) : 0,
     ]),
     // ADMIN ONLY (Manny, Dec 11 2026): agents see their capped hours and the red
     // break minutes, but nothing on their screen says time wasn't paid — no
     // brk_cut, no cap note. The paid number itself (login_hours) is the same for all.
-    ...(admin ? { break_cap: { min: BREAK_CAP_MIN, from: BREAK_CAP_FROM } } : {}),
+    ...(admin ? { break_cap: { min: BREAK_CAP_MIN, from: BREAK_CAP_FROM, dispo_min: DISPO_CAP_MIN } } : {}),
     // [id, agent_user, amount, note, award_date]
     spiffs: spiffs.rows.map((r) => [r[0], r[1], Number(r[2]), r[3], r[4]]),
     // [user, date, code, hours]
