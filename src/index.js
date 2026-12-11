@@ -587,6 +587,13 @@ WHERE NOT in_territory
 //   add -> this number is added on top of whatever was logged
 // FULL OUTER JOIN, not LEFT: an agent who never logged in on a holiday has
 // no row in the log at all, and a LEFT join would drop their flat shift.
+// Break cap (Manny, Dec 11 2026): breaks (pause code BRK) are paid up to
+// BREAK_CAP_MIN minutes a day; anything over comes off that day's paid hours.
+// Starts with the week of Dec 7 (the first week paid under the rule) — earlier
+// weeks are already paid and are never recalculated. Lunch, Admin, dispo and
+// dead time are NOT capped (yet). A manual 'set' adjustment still wins outright.
+const BREAK_CAP_MIN = 50;
+const BREAK_CAP_FROM = "2026-12-07";
 const SQL_HOURS = `
 WITH logged AS (
   SELECT
@@ -601,6 +608,19 @@ WITH logged AS (
   WHERE REGEXP_CONTAINS(a.user, r'${AGENT_RE}') AND a.user NOT IN ${EXCLUDED_USERS}
   GROUP BY a.user, d
 ),
+brk AS (
+  SELECT a.user, DATE(a.event_time) AS d, SUM(IFNULL(a.pause_sec,0))/60.0 AS brk_min
+  FROM \`${PROJECT}.vicidial.vicidial_agent_log\` a
+  WHERE REGEXP_CONTAINS(a.user, r'${AGENT_RE}') AND a.user NOT IN ${EXCLUDED_USERS}
+    AND DATE(a.event_time) >= DATE '${BREAK_CAP_FROM}'
+    AND UPPER(IFNULL(NULLIF(TRIM(a.sub_status),''), IFNULL(NULLIF(TRIM(a.pause_type),''),'OTHER'))) = 'BRK'
+  GROUP BY a.user, d
+),
+capped AS (
+  SELECT l.*,
+    LEAST(l.login_hours, ROUND(GREATEST(IFNULL(b.brk_min, 0) - ${BREAK_CAP_MIN}, 0)/60.0, 2)) AS brk_cut
+  FROM logged l LEFT JOIN brk b ON b.user = l.user AND b.d = l.d
+),
 adj AS (
   SELECT user, work_date AS d, mode, hours, note
   FROM \`${PROJECT}.leads.cc_hours_adjust\`
@@ -611,14 +631,16 @@ SELECT
   FORMAT_DATE('%Y-%m-%d', COALESCE(l.d, j.d)) AS d,
   ROUND(CASE
     WHEN j.mode = 'set' THEN j.hours
-    WHEN j.mode = 'add' THEN IFNULL(l.login_hours, 0) + j.hours
-    ELSE IFNULL(l.login_hours, 0)
+    WHEN j.mode = 'add' THEN IFNULL(l.login_hours, 0) - IFNULL(l.brk_cut, 0) + j.hours
+    ELSE IFNULL(l.login_hours, 0) - IFNULL(l.brk_cut, 0)
   END, 2) AS login_hours,
   IFNULL(l.calls, 0) AS calls,
   IF(j.user IS NULL, 0, 1) AS adjusted,
   ROUND(IFNULL(l.login_hours, 0), 2) AS logged_hours,
-  IFNULL(j.note, '') AS adj_note
-FROM logged l
+  IFNULL(j.note, '') AS adj_note,
+  -- hours of breaks over the cap that were taken off (0 when a 'set' adjustment overrides the day)
+  IF(j.mode = 'set', 0, IFNULL(l.brk_cut, 0)) AS brk_cut
+FROM capped l
 FULL OUTER JOIN adj j ON l.user = j.user AND l.d = j.d
 ORDER BY d
 `;
@@ -777,13 +799,15 @@ async function buildPayload(env, admin) {
     appt_qa: Object.fromEntries(apptQa.rows.map((r) => [r[0], [
       r[1], r[2], r[3], r[4], r[5], r[6], Number(r[7]), r[8],
     ]])),
-    // [user, date, login_hours, calls, adjusted, logged_hours, adj_note]
-    // login_hours is the PAID number (adjustments already applied); columns
-    // 4-6 exist so the Hours widget can show what was really logged and why.
+    // [user, date, login_hours, calls, adjusted, logged_hours, adj_note, brk_cut]
+    // login_hours is the PAID number (adjustments and the break cap already
+    // applied); columns 4-7 exist so the Hours widget can show what was really
+    // logged and why. brk_cut = hours of breaks over the cap, not paid.
     hours: hours.rows.map((r) => [
       r[0], r[1], Number(r[2]), Number(r[3]),
-      Number(r[4]), Number(r[5]), r[6] || "",
+      Number(r[4]), Number(r[5]), r[6] || "", Number(r[7] || 0),
     ]),
+    break_cap: { min: BREAK_CAP_MIN, from: BREAK_CAP_FROM },
     // [id, agent_user, amount, note, award_date]
     spiffs: spiffs.rows.map((r) => [r[0], r[1], Number(r[2]), r[3], r[4]]),
     // [user, date, code, hours]
