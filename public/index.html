@@ -68,6 +68,21 @@ body{font-family:"Nunito",system-ui,sans-serif;display:flex;height:100vh;overflo
   font-family:"Nunito";font-size:.72rem;font-weight:800;padding:0;
 }
 .side-foot button:hover{color:var(--brand-black)}
+/* ---- view as agent (admin only) ---- */
+.side-foot #viewAs{margin-left:0;display:none;align-items:center;color:#a1a1aa}
+.side-foot #viewAs:hover{color:#8a56f3}
+#adminTag.preview{color:#6d3fd6!important;background:rgba(138,86,243,.12)!important;cursor:pointer}
+.preview-bar{
+  display:none;align-items:center;gap:10px;margin-left:auto;
+  font-family:"Nunito",sans-serif;font-size:.82rem;font-weight:800;color:#6d3fd6;
+  background:rgba(138,86,243,.10);border:1px solid rgba(138,86,243,.28);border-radius:999px;padding:6px 8px 6px 14px;
+}
+.preview-bar button{
+  border:none;border-radius:999px;background:#8a56f3;color:#fff;cursor:pointer;
+  font-family:"Nunito",sans-serif;font-size:.78rem;font-weight:900;padding:5px 12px;
+}
+.preview-bar button:hover{background:#7443e0}
+body.previewing .edit-link{margin-left:12px}
 
 /* ---------------- main ---------------- */
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
@@ -127,6 +142,9 @@ body{font-family:"Nunito",system-ui,sans-serif;display:flex;height:100vh;overflo
        onmouseover="this.style.color='#8a56f3'" onmouseout="this.style.color='#a1a1aa'">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </a>
+    <button id="viewAs" title="See what the agents see">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
     <span id="adminTag" title="Signed in with the admin password" style="display:none;font-family:'Outfit',sans-serif;font-size:.68rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#b90053;background:rgba(244,0,112,.10);border-radius:999px;padding:3px 9px">Admin</span>
     <button id="logout" title="Sign out">Sign out</button>
   </div>
@@ -140,6 +158,10 @@ body{font-family:"Nunito",system-ui,sans-serif;display:flex;height:100vh;overflo
     <div>
       <div class="page-title" id="pageTitle">Payroll</div>
       <div class="page-sub"><span id="pageSub"></span><a class="info-link" id="infoLink" target="_blank" rel="noopener noreferrer" title="How this works">i</a></div>
+    </div>
+    <div class="preview-bar" id="previewBar">
+      <span>Agent view: this is what the agents see</span>
+      <button id="previewExit">Back to admin</button>
     </div>
     <a class="edit-link" id="editLink" target="_blank" rel="noopener noreferrer" title="Edit this widget">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -364,9 +386,31 @@ document.getElementById("logout").onclick = async () => {
 // tabs read sessionStorage "cc_admin_pc" to show their admin controls; for an
 // admin login it holds "session" and the server accepts it via the cookie.
 // Reload once if the flag is out of step with the login.
+// View as agent (Manny, Dec 14 2026): the server flips a cookie and treats this
+// browser as an agent until you switch back (or 2 hours pass). Reloading keeps
+// the current tab via the URL hash.
+async function viewAs(mode){
+  try {
+    const r = await fetch("/api/view-as", { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ mode }) });
+    if (!r.ok) return;
+  } catch (_) { return; }
+  if (mode === "agent") sessionStorage.removeItem("cc_admin_pc"); else sessionStorage.setItem("cc_admin_pc", "session");
+  location.reload();
+}
+document.getElementById("viewAs").onclick = () => viewAs("agent");
+document.getElementById("previewExit").onclick = () => viewAs("admin");
+
 fetch("/api/me", { cache:"no-store" }).then(r => r.ok ? r.json() : null).then(me => {
   if (!me) return;
   if (me.admin) document.getElementById("adminTag").style.display = "inline-block";
+  if (me.can_preview && !me.preview) document.getElementById("viewAs").style.display = "flex";
+  if (me.preview) {
+    const tag = document.getElementById("adminTag");
+    tag.textContent = "Agent view"; tag.title = "You're seeing what agents see. Click to go back to admin.";
+    tag.classList.add("preview"); tag.style.display = "inline-block"; tag.onclick = () => viewAs("admin");
+    document.getElementById("previewBar").style.display = "flex";
+    document.body.classList.add("previewing");
+  }
   const want = me.admin ? "session" : null;
   const have = sessionStorage.getItem("cc_admin_pc");
   if (have === want) return;

@@ -121,6 +121,8 @@ async function adminSessionValue(env) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const VIEW_COOKIE = "cc_view";   // "agent" = admin previewing the agent view
+
 async function isAdminSession(request, env) {
   if (!env.ADMIN_PASSCODE) return false;
   const c = getCookie(request, COOKIE_NAME);
@@ -1357,17 +1359,38 @@ export default {
      * The session cookie is HttpOnly, so the page's JavaScript can't delete
      * it — only the server can. Signs out this browser only. */
     if (path === "/api/logout" && request.method === "POST") {
-      return new Response(JSON.stringify({ ok: true }), {
-        headers: {
-          ...JSON_HEADERS,
-          "Cache-Control": "no-store",
-          "Set-Cookie": `${COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
-        },
-      });
+      const h = new Headers({ ...JSON_HEADERS, "Cache-Control": "no-store" });
+      h.append("Set-Cookie", `${COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+      h.append("Set-Cookie", `${VIEW_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+      return new Response(JSON.stringify({ ok: true }), { headers: h });
     }
 
     const authed = await isAuthed(request, env);
-    const adminSess = authed && (await isAdminSession(request, env));
+    // "View as agent" (Manny, Dec 14 2026): an admin can flip a cookie to see
+    // exactly what the agents see without signing out. While it's set, this
+    // request is treated as a plain agent session everywhere below — agent
+    // payload, no admin endpoints, no transcripts. It can only LOWER access:
+    // the cookie means nothing without a real admin session behind it.
+    const realAdmin = authed && (await isAdminSession(request, env));
+    const preview = realAdmin && getCookie(request, VIEW_COOKIE) === "agent";
+    const adminSess = realAdmin && !preview;
+
+    if (path === "/api/view-as" && request.method === "POST") {
+      if (!realAdmin) {
+        return new Response(JSON.stringify({ error: "admin only" }), { status: 403, headers: JSON_HEADERS });
+      }
+      let mode = "";
+      try { mode = String((await request.json()).mode || ""); } catch (_) {}
+      const agent = mode === "agent";
+      return new Response(JSON.stringify({ ok: true, preview: agent }), {
+        headers: {
+          ...JSON_HEADERS,
+          "Cache-Control": "no-store",
+          // 2 hours, then it falls back to the admin view on its own.
+          "Set-Cookie": `${VIEW_COOKIE}=${agent ? "agent" : ""}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${agent ? 7200 : 0}`,
+        },
+      });
+    }
 
     /* ---- Make.com appointment ingest ---- */
     // POST /api/appt  with header X-Ingest-Key: <INGEST_KEY>
@@ -1591,7 +1614,9 @@ export default {
       }
 
       if (path === "/api/me") {
-        return new Response(JSON.stringify({ admin: adminSess }), {
+        // admin = what this request is treated as; can_preview = a real admin is
+        // signed in (so the shell offers "view as agent" / "back to admin").
+        return new Response(JSON.stringify({ admin: adminSess, preview, can_preview: realAdmin }), {
           headers: { ...JSON_HEADERS, "Cache-Control": "no-store" },
         });
       }
