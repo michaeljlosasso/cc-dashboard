@@ -619,7 +619,7 @@ const HF = {
   sn:        [{ title:"Same / Next", key:"sn",   opts:() => SN_OPTS }],
   credit:    [{ title:"Credit",     key:"credit", opts:() => QA_FILTER_OPTS }],
   home:      [{ title:"Homeowner",  key:"home",   opts:() => QA_FILTER_OPTS }],
-  addr:      [{ title:"Address",    key:"addr",   opts:() => ADDR_OPTS }],
+  addr:      [{ title:"Correct Address", key:"addr", opts:() => ADDR_OPTS }],
   territory: [{ title:"In territory", key:"terr", opts:() => TR_OPTS }],
   sale:      [{ title:"Sale", key:"sale", opts:() => SALE_OPTS }],
 };
@@ -765,7 +765,8 @@ function tableCard(rows){
       <td>${snCell(r)}</td>
       <td>${qaPill(r,"credit")}</td>
       <td>${qaPill(r,"home")}</td>
-      <td>${addrCell(r)}</td>
+      <td>${addrCell(r)}</td>${isAdmin() ? NEW_QA_COLS.map(c => `
+      <td>${newQaCell(r, c[2])}</td>`).join("") : ""}
       <td>${terrCell(r)}</td>
       <td>${complaintCell(r)}</td>
 ${isAdmin()?`
@@ -798,8 +799,8 @@ ${isAdmin()?`
 
     <div class="tbl-scroll log" style="margin-top:14px">
     <table>
-      <thead><tr>${th("Booked","booked")}${th("Setter","setter")}${th("Lead","lead")}${th("Same / Next","sn")}${th("Credit","credit")}${th("Homeowner","home")}${th("Address","addr")}${th("Territory","territory")}${th("Complaint","complaint")}${isAdmin()?th("Demo","demo"):""}${th("Sale","sale")}${isAdmin()?th("Channel","channel"):""}${th("Phone","phone")}${th("Email","email")}${th("Campaign","campaign")}${th("Location","location")}</tr></thead>
-      <tbody>${body || `<tr><td colspan="${isAdmin()?16:14}" class="sub" style="padding:30px;text-align:center">No appointments this week yet.</td></tr>`}</tbody>
+      <thead><tr>${th("Booked","booked")}${th("Setter","setter")}${th("Lead","lead")}${th("Same / Next","sn")}${th("Credit","credit")}${th("Homeowner","home")}${th("Correct Address","addr")}${isAdmin() ? NEW_QA_COLS.map(c => `<th title="${esc(c[1])}"><span class="th-in">${c[0]}</span></th>`).join("") : ""}${th("Territory","territory")}${th("Complaint","complaint")}${isAdmin()?th("Demo","demo"):""}${th("Sale","sale")}${isAdmin()?th("Channel","channel"):""}${th("Phone","phone")}${th("Email","email")}${th("Campaign","campaign")}${th("Location","location")}</tr></thead>
+      <tbody>${body || `<tr><td colspan="${isAdmin()?16+NEW_QA_COLS.length:14}" class="sub" style="padding:30px;text-align:center">No appointments this week yet.</td></tr>`}</tbody>
     </table>
     </div>
     ${pages>1?`<div class="pager">
@@ -1409,6 +1410,25 @@ const ADDR_WHY  = { confirmed_match:"Confirmed and entered the same", entered_di
   not_discussed:"The address never came up", not_scorable:"Nothing to check" };
 // eLocal transfers never count (dummy address, the call is handed off) — Manny, Dec 1 2026.
 const addrOf = r => (r[11] && !isTransfer(r) && (S.data.appt_addr || {})[r[11]]) || ["","","","",""];
+/* ---- New scoring columns (Manny, Dec 15 2026) ----
+ * Correct Phone, Pre Close, Call Close: new criteria for scoring appointments,
+ * same Yes / No pills as the others. ADMIN ONLY. Visual placeholders for now —
+ * nothing scores them yet, so every row shows a dash. When scoring exists, put
+ * the values in the payload under S.data.appt_new[lead_id][key] ("Yes" | "No").
+ * eLocal transfers show a plain dash like the other QA columns.
+ */
+const NEW_QA_COLS = [
+  ["Correct Phone", "Did the phone number entered match the number we reached them on? (not scored yet)", "phone_ok"],
+  ["Pre Close",     "Pre-close done on the call? (not scored yet)", "pre_close"],
+  ["Call Close",    "Call close done on the call? (not scored yet)", "call_close"],
+];
+function newQaCell(r, key){
+  if(isTransfer(r)) return '<span class="sub">—</span>';
+  const v = (((S.data.appt_new || {})[r[11]]) || {})[key] || "";
+  if(v === "Yes") return '<span class="qa yes">Yes</span>';
+  if(v === "No")  return '<span class="qa no">No</span>';
+  return '<span class="qa none">—</span>';
+}
 function addrCell(r){
   const [v, why, said, quote, entered] = addrOf(r);
   if(!v) return isTransfer(r) ? '<span class="sub">—</span>' : '<span class="qa none">—</span>';
