@@ -15,7 +15,7 @@ One Cloudflare Worker with Workers Assets:
 - `/widgets/payroll/`, `/widgets/hours/` — content-only sub-widget pages,
   same-origin iframes, built to the LL.Media Widget Design Specification.
 - `/api/data` — Worker signs a GCP service-account JWT, queries BigQuery,
-  returns appointments + hours + agents in one payload. Edge-cached 15 min
+  returns appointments + hours + agents in one payload. Edge-cached 2 min
   (`?refresh=1` busts).
 - Everything is behind a shared passcode (`DASH_PASSCODE` secret). Login sets a
   30-day HttpOnly cookie; rotating the secret invalidates all sessions.
@@ -47,7 +47,9 @@ wrangler secret put DASH_PASSCODE                  # first time only
 wrangler deploy
 ```
 
-## Not built (yet)
+## Current state
 
-Leaderboard, spiffs/contests, mark-as-paid tracking, alias management, and the
-admin panel from the Manus version. Mark-as-paid needs a KV namespace if wanted.
+Much more than this README describes is built now (Appointments, Spiffs, Goals,
+Payouts, QA scoring, break and dispo caps, view-as-agent, and more).
+**Read HANDOFF.md first.** It is the full, current guide. TODO.md is the
+change log, newest at the bottom.
