@@ -413,10 +413,10 @@ Shared code is in `spiff-rules.js` plus `SQL_HOURS` in the Worker.
   - `datazapp-lookup`
   - `leadspedia-advertiser-leads`
   - `appt-buyer-qa-review`
-- **Docs in Manny's Tokens folder:**
+- **Docs (in Manny's Tokens folder unless noted):**
   - `APPOINTMENT_TRANSCRIPTS_AND_QA_HANDOFF.md`: where transcripts and QA live.
   - `APPOINTMENTS_WIDGET_DESIGN.md`: fonts, colors, components.
-  - `SETTER_SLACK_COACHING_HANDOFF.md`: the approved plan for win alerts, Wednesday coaching DMs and a Friday wrap, to be built in its own chat.
+  - `SETTER_SLACK_COACHING_HANDOFF.md`: the approved plan for win alerts, Wednesday coaching DMs and a Friday wrap, to be built in its own chat. Manny has it as a download in the old chat; it is **not** in the Tokens folder.
   - `CALL_TRANSCRIPTS_BIGQUERY_REFERENCE.md`
   - `LL_MEDIA_BIGQUERY_OVERVIEW.md`
 - **Ops shell:** Manny's separate operations dashboard. An "Archive" nest prompt was given to that chat.
