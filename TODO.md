@@ -232,3 +232,5 @@ book us more appointments."
   - **Not deployed yet:** the Worker and widget changes are committed but the dashboard deploy waits on Manny's OK plus the passcodes to verify both logins.
   - Open: 3 "Convertros Call" leads (Pella New England) have no call at all; ask whether they're revenue placeholders like `elocal` and should be excluded.
   - Known gap, not fixed: when the posted phone is wrong, Credit / Homeowner / Address don't link to the call either (Judith Hines, Constantine Guillermo show Not Asked).
+
+- [x] **Same/next spiff through Jan 3** (Dec 16 2026, Manny): added the full week **Dec 28 – Jan 3** (same-next-5, $5), so it now runs Dec 14 through Jan 3. Manny decides what follows after that week. Note: one setter reported the spiff missing; the windows had been in since 6:55 pm ET, so it was most likely a stale page.
