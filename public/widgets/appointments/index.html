@@ -257,6 +257,10 @@ span.cmt-btn{cursor:inherit}
 .cp-step:hover,.cp-close:hover{background:#e9e9ec}
 tbody tr.sel{outline:2px solid var(--ll-purple);outline-offset:-2px}
 #txPane{position:relative;flex:1;min-width:0;min-height:0;overflow:auto;background:#fafafa;padding:0 18px 18px}
+.tx-tools{display:flex;justify-content:flex-end;padding:10px 0 0}
+.tx-copy{display:inline-flex;align-items:center;gap:6px;border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:5px 10px;font-family:inherit;font-size:.74rem;font-weight:850;color:#374151;cursor:pointer}
+.tx-copy:hover{border-color:var(--ll-purple);color:var(--ll-purple)}
+.tx-copy.done{border-color:#00b580;color:#00a070}
 .tx-empty{padding:40px 10px;text-align:center;color:var(--muted);font-weight:700;font-size:.9rem}
 .tx-sec{margin-bottom:18px}
 .tx-head{position:sticky;top:0;z-index:2;background:#fafafa;padding:14px 0 8px;border-bottom:1px solid #eef0f2}
@@ -1222,7 +1226,33 @@ function transcriptHtml(r){
       <div class="tx-head"><div class="tx-title">Text thread<span class="sub">${msgs.length} message${msgs.length===1?"":"s"}</span></div></div>
       <div class="tx-body">${msgs.map(m => { const ro = TX_ROLE[m[1]] || (m[2]==="inbound" ? ["Homeowner",""] : ["Auto","bot"]);
         return `<div class="tx-msg tx-el ${ro[1]}"><span class="m">${ro[0]} · ${txWhen(m[0])}</span><span class="tx-t">${esc(m[3])}</span></div>`; }).join("")}</div></section>` : "";
-  return (calls + texts) || `<div class="tx-empty">No transcript or text thread on file for this booking${t.texts_failed ? " (texts couldn't be read)" : ""}.</div>`;
+  if(!(calls + texts)) return `<div class="tx-empty">No transcript or text thread on file for this booking${t.texts_failed ? " (texts couldn't be read)" : ""}.</div>`;
+  // Copy button (Manny, Dec 17 2026): copies every call and the text thread as plain text.
+  return `<div class="tx-tools"><button class="tx-copy" data-copy-tx="${esc(lead)}" title="Copy the whole transcript">${ICON_COPY} Copy transcript</button></div>` + calls + texts;
+}
+const ICON_COPY = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+function transcriptText(r){
+  const t = TX.get(r[11]); if(!t || t === "loading" || t.error) return "";
+  const out = [`${r[3] || ""} ${r[4] || ""}`.trim() + ` · booked ${r[0] || ""} · ${r[1] ? (S.data.agents[r[1]] || r[1]) : "Unattributed"} · ${r[2] || ""}`];
+  (t.calls || []).forEach(c => {
+    const [dt, agent, status, sec, , segs, full] = c;
+    const speakers = [...new Set(segs.map(g => g[0]))];
+    out.push("", `=== Call · ${txWhen(dt)} · ${agent || "—"} · ${TX_STATUS[status] || status || ""} · ${mmss(sec)} ===`);
+    if(segs.length) segs.forEach(g => out.push(`[${mmss(g[1]/1000)}] Speaker ${String.fromCharCode(65 + Math.max(0, speakers.indexOf(g[0])))}: ${g[2]}`));
+    else if(full) out.push(full);
+  });
+  const msgs = t.texts || [];
+  if(msgs.length){
+    out.push("", `=== Text thread · ${msgs.length} message${msgs.length===1?"":"s"} ===`);
+    msgs.forEach(m => { const ro = TX_ROLE[m[1]] || (m[2]==="inbound" ? ["Homeowner",""] : ["Auto","bot"]); out.push(`[${txWhen(m[0])}] ${ro[0]}: ${m[3]}`); });
+  }
+  return out.join("\n");
+}
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; } catch(e) {}
+  const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0;top:0;left:0";
+  document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch(e) {}
+  ta.remove(); return ok;
 }
 // Click a QA quote → scroll the transcript to it and highlight the lines.
 // Quotes are trimmed by the scorer ("…", " / " between texts, speaker tags),
@@ -1266,6 +1296,10 @@ function jumpToQuote(quote){
 document.addEventListener("click", (e)=>{
   const q = e.target.closest && e.target.closest("#cmtPanel .qjump");
   if(q){ const ok = jumpToQuote(q.dataset.q); q.classList.toggle("miss", !ok); return; }
+  const cb = e.target.closest && e.target.closest("#txPane [data-copy-tx]");
+  if(cb){ const r = (S.data.appts || []).find(x => x[11] === cb.dataset.copyTx); const txt = r ? transcriptText(r) : "";
+    copyText(txt).then(ok => { cb.classList.toggle("done", ok); cb.innerHTML = ICON_COPY + (ok ? " Copied" : " Couldn't copy");
+      setTimeout(() => { cb.classList.remove("done"); cb.innerHTML = ICON_COPY + " Copy transcript"; }, 1800); }); return; }
   const w = e.target.closest && e.target.closest("#txPane [data-seek]");
   if(w){ const a = w.closest(".tx-sec")?.querySelector("audio"); if(a){ a.currentTime = Number(w.dataset.seek) || 0; a.play().catch(()=>{}); } }
 });

@@ -251,3 +251,5 @@ book us more appointments."
   - Not yet verified with logins: no passcodes in this chat.
 
 - [x] **Gear icon → new build chat** (Dec 17 2026, Manny): the default `SOURCE_CHAT_URL` and the Commission, Hours, Spiffs, Goals, Appointments and Payouts nav items now open https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836 (was the old Cowork chat cse_01G9RPR1…). Tools links keep their own chats.
+
+- [x] **Copy transcript button** (Dec 17 2026, Manny): the admin transcript pane on Appointments has a "Copy transcript" button at the top. It copies the booking line, every call (timestamps, Speaker A/B) and the text thread (Setter / AI bot / Auto / Homeowner) as plain text. It falls back to execCommand if the Clipboard API is blocked (the shell iframe already allows clipboard-write). Admin-only, because the transcript pane is.
