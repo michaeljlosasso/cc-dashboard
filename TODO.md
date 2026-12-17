@@ -249,3 +249,5 @@ book us more appointments."
   - Agents get the columns, the hovers (what was said and missed), the drawer checklists and quotes, and the CSV export columns.
   - **Still admin-only:** transcript jump links (agents see plain quotes, like Credit) and the close scorer's notes (`close_notes`, which can mention a text thread).
   - Not yet verified with logins: no passcodes in this chat.
+
+- [x] **Gear icon → new build chat** (Dec 17 2026, Manny): the default `SOURCE_CHAT_URL` and the Commission, Hours, Spiffs, Goals, Appointments and Payouts nav items now open https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836 (was the old Cowork chat cse_01G9RPR1…). Tools links keep their own chats.

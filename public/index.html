@@ -137,7 +137,7 @@ body.previewing .edit-link{margin-left:12px}
   </div>
   <nav class="nav" id="nav"></nav>
   <div class="side-foot">
-    <a href="https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6" target="_blank" rel="noopener noreferrer"
+    <a href="https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836" target="_blank" rel="noopener noreferrer"
        title="Edit this dashboard" style="display:flex;align-items:center;color:#a1a1aa;transition:color 140ms ease"
        onmouseover="this.style.color='#8a56f3'" onmouseout="this.style.color='#a1a1aa'">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -177,7 +177,7 @@ body.previewing .edit-link{margin-left:12px}
 // Default build chat (the session that built this dashboard frame).
 // Each nav item can override with its own `chat` URL — new sub-widgets built
 // in other chats should set item.chat to their build chat.
-const SOURCE_CHAT_URL = "https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6";
+const SOURCE_CHAT_URL = "https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836";
 
 const ic = p => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const ICONS = {
@@ -198,20 +198,20 @@ const NAV_SECTIONS = [
     label: "Payroll", color: "#f40070", defaultOpen: true,
     items: [
       { icon: "dollar", label: "Commission", path: "/widgets/payroll/", sub: "Sets, sits & commission — Friday buckets",
-        chat: "https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6" },
+        chat: "https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836" },
       { icon: "clock",  label: "Hours",   path: "/widgets/hours/",   sub: "VICIdial login hours — Monday payout",
-        chat: "https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6" },
+        chat: "https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836" },
       { icon: "zap", label: "Spiffs", path: "/widgets/spiffs/", sub: "What spiffs paid you, month by month",
-        chat: "https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6" },
+        chat: "https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836" },
     ],
   },
   {
     label: "Team", color: "#00b580", defaultOpen: true,
     items: [
       { icon: "trophy", label: "Goals", path: "/widgets/goals/", sub: "Weekly & monthly appointment targets",
-        chat: "https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6" },
+        chat: "https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836" },
       { icon: "calendar", label: "Appointments", path: "/widgets/appointments/", sub: "Every appointment, live",
-        chat: "https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6" },
+        chat: "https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836" },
     ],
   },
   {
@@ -253,7 +253,7 @@ const OWNER_SECTION = {
   items: [
     { icon: "dollar", label: "Payouts", path: "/widgets/payouts/",
       sub: "What everyone makes — not visible to agents",
-      chat: "https://claude.ai/cowork/cse_01G9RPR1XJfihMy8gmFT5Jc6" },
+      chat: "https://claude.ai/chat/60a8dfc8-619d-3a46-ad58-2bbe8a11f836" },
   ],
 };
 // "session" = signed in with the admin password; the server checks the cookie,
