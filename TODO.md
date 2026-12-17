@@ -244,3 +244,8 @@ book us more appointments."
   - **Convertros Call** leads (revenue placeholders, Pella New England) are removed from the dashboard (`JUNK_LEAD_SQL`) and from the phone and close checks.
   - The phone check now starts at Dec 14 (`PHONE_FROM`), so there's no deep backfill. Rows already written for Nov 23 to Dec 13 stay.
   - **Not verified with logins yet:** no passcodes in this chat. The widget and API are behind auth (401 unauthenticated); the code was syntax-checked only. Re-check both logins and view-as once the passcodes are available.
+
+- [x] **Agents now see Correct Phone, Pre Close, Call Close** (Dec 17 2026, Manny): Worker version cef15f27. This reverses the handoff's "agents never see the new columns" rule.
+  - Agents get the columns, the hovers (what was said and missed), the drawer checklists and quotes, and the CSV export columns.
+  - **Still admin-only:** transcript jump links (agents see plain quotes, like Credit) and the close scorer's notes (`close_notes`, which can mention a text thread).
+  - Not yet verified with logins: no passcodes in this chat.

@@ -765,7 +765,7 @@ function tableCard(rows){
       <td>${snCell(r)}</td>
       <td>${qaPill(r,"credit")}</td>
       <td>${qaPill(r,"home")}</td>
-      <td>${addrCell(r)}</td>${isAdmin() ? NEW_QA_COLS.map(c => `
+      <td>${addrCell(r)}</td>${NEW_QA_COLS.length ? NEW_QA_COLS.map(c => `
       <td>${newQaCell(r, c[2])}</td>`).join("") : ""}
       <td>${terrCell(r)}</td>
       <td>${complaintCell(r)}</td>
@@ -799,8 +799,8 @@ ${isAdmin()?`
 
     <div class="tbl-scroll log" style="margin-top:14px">
     <table>
-      <thead><tr>${th("Booked","booked")}${th("Setter","setter")}${th("Lead","lead")}${th("Same / Next","sn")}${th("Credit","credit")}${th("Homeowner","home")}${th("Correct Address","addr")}${isAdmin() ? NEW_QA_COLS.map(c => `<th title="${esc(c[1])}"><span class="th-in">${c[0]}</span></th>`).join("") : ""}${th("Territory","territory")}${th("Complaint","complaint")}${isAdmin()?th("Demo","demo"):""}${th("Sale","sale")}${isAdmin()?th("Channel","channel"):""}${th("Phone","phone")}${th("Email","email")}${th("Campaign","campaign")}${th("Location","location")}</tr></thead>
-      <tbody>${body || `<tr><td colspan="${isAdmin()?16+NEW_QA_COLS.length:14}" class="sub" style="padding:30px;text-align:center">No appointments this week yet.</td></tr>`}</tbody>
+      <thead><tr>${th("Booked","booked")}${th("Setter","setter")}${th("Lead","lead")}${th("Same / Next","sn")}${th("Credit","credit")}${th("Homeowner","home")}${th("Correct Address","addr")}${NEW_QA_COLS.map(c => `<th title="${esc(c[1])}"><span class="th-in">${c[0]}</span></th>`).join("")}${th("Territory","territory")}${th("Complaint","complaint")}${isAdmin()?th("Demo","demo"):""}${th("Sale","sale")}${isAdmin()?th("Channel","channel"):""}${th("Phone","phone")}${th("Email","email")}${th("Campaign","campaign")}${th("Location","location")}</tr></thead>
+      <tbody>${body || `<tr><td colspan="${isAdmin()?16+NEW_QA_COLS.length:14+NEW_QA_COLS.length}" class="sub" style="padding:30px;text-align:center">No appointments this week yet.</td></tr>`}</tbody>
     </table>
     </div>
     ${pages>1?`<div class="pager">
@@ -819,7 +819,7 @@ ${isAdmin()?`
 function exportCsv(rows){
   const cell = v => { v = v==null ? "" : String(v); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; };
   const label = (r,t) => { const k = qaVal(r,t); return k==="none" ? (isTransfer(r) ? "Transfer" : "Not scored") : QA_OUT[k].txt; };
-  const head = ["Comments","Booked","Booked Time (ET)","Setter","First","Last","Same / Next","Credit","Homeowner","Address","Address Entered","Address Confirmed","In Territory","Complaint","Sale",...(isAdmin()?["Pays"]:[]),...(isAdmin()?["Demo","Demo Basis","Advertiser Disposition","Channel"]:[]),"Needs Review","Phone","Email","Campaign","City","State",
+  const head = ["Comments","Booked","Booked Time (ET)","Setter","First","Last","Same / Next","Credit","Homeowner","Address","Address Entered","Address Confirmed","Correct Phone","Pre Close","Call Close","In Territory","Complaint","Sale",...(isAdmin()?["Pays"]:[]),...(isAdmin()?["Demo","Demo Basis","Advertiser Disposition","Channel"]:[]),"Needs Review","Phone","Email","Campaign","City","State",
                 "Appointment","Duplicate","Credit Reason","Credit Quote","Homeowner Reason","Homeowner Quote","Review Reason","Lead ID"];
   const lines = [head.join(",")];
   for(const r of rows){
@@ -827,7 +827,7 @@ function exportCsv(rows){
     lines.push([
       commentsOf(r).map(c => `[${c[2]}${c[5]==="resolved"?" · resolved":""}] ${c[3]}${c[6] ? ` → ${c[6]}` : ""}`).join(" | "),
       r[0], r[12] ? String(r[12]).slice(11,16) : "", r[1] ? (S.data.agents[r[1]]||r[1]) : "Unattributed", r[3], r[4],
-      snText(r), label(r,"credit"), label(r,"home"), ADDR_TXT[addrOf(r)[0] || ""] || "", addrOf(r)[4] || "", addrOf(r)[2] || "", inTerritory(r) ? "Yes" : "No", hasComplaint(r) ? "Yes" : "No", isSold(r) ? "Yes" : "", ...(isAdmin()?[isNoPay(r) ? "No" + (noPayWhy(r) ? " — " + noPayWhy(r) : "") : isNoSpiff(r) ? "No spiff" + (noPayWhy(r) ? " — " + noPayWhy(r) : "") : "Yes"]:[]), ...(isAdmin()?[DEMO_TXT[demoOf(r)[0]], demoOf(r)[1], demoOf(r)[2], channel(r)==="sms"?"SMS":"Call"]:[]), q && q[6] ? "Yes" : "",
+      snText(r), label(r,"credit"), label(r,"home"), ADDR_TXT[addrOf(r)[0] || ""] || "", addrOf(r)[4] || "", addrOf(r)[2] || "", ...["phone_ok","pre_close","call_close"].map(k => { const v = phOf(r)[k] || ""; return k === "phone_ok" && v === "Unclear" ? "Check" : v; }), inTerritory(r) ? "Yes" : "No", hasComplaint(r) ? "Yes" : "No", isSold(r) ? "Yes" : "", ...(isAdmin()?[isNoPay(r) ? "No" + (noPayWhy(r) ? " — " + noPayWhy(r) : "") : isNoSpiff(r) ? "No spiff" + (noPayWhy(r) ? " — " + noPayWhy(r) : "") : "Yes"]:[]), ...(isAdmin()?[DEMO_TXT[demoOf(r)[0]], demoOf(r)[1], demoOf(r)[2], channel(r)==="sms"?"SMS":"Call"]:[]), q && q[6] ? "Yes" : "",
       r[8], r[9], r[2], r[5], r[6], r[10] || "",
       d ? (d.agents.size>1 ? "Cross-setter" : "Duplicate") : "",
       q ? humanize(q[1]) : "", q ? q[2] : "", q ? humanize(q[4]) : "", q ? q[5] : "",
@@ -1441,14 +1441,13 @@ function phoneCell(r){
   return `<span class="qa ${cls}" data-tip-h="Phone: ${esc(txt)}" data-tip-w="${esc(w)}" data-tip-q="${esc(o.phone_quote || "")}">${esc(txt)}</span>`;
 }
 function phoneLine(r){
-  if(!isAdmin()) return "";
   const o = phOf(r);
   if(!o.phone_ok || o.phone_ok === "N/A") return "";
   const reached = (o.phone_reached || "").split(",").filter(Boolean).map(fmtPh).join(", ");
   return `<div class="qa-line"><span class="lbl">Phone</span><div>${phoneCell(r)}
     ${o.phone_ok !== "Yes" && PH_WHY[o.phone_why] ? `<span class="sub"> ${esc(PH_WHY[o.phone_why])}</span>` : ""}
     <div class="sub" style="margin-top:4px">Posted: ${esc(fmtPh(o.phone_posted) || "—")}<br>Homeowner gave: ${esc(fmtPh(o.phone_stated) || "—")}<br>Reached on: ${esc(reached || "—")}</div>
-    ${o.phone_quote ? `<button class="q qjump" data-q="${esc(o.phone_quote)}" title="Show this in the transcript">“${esc(o.phone_quote)}”</button>` : ""}</div></div>`;
+    ${o.phone_quote ? (isAdmin() ? `<button class="q qjump" data-q="${esc(o.phone_quote)}" title="Show this in the transcript">“${esc(o.phone_quote)}”</button>` : `<div class="q">“${esc(o.phone_quote)}”</div>`) : ""}</div></div>`;
 }
 /* Pre Close / Call Close (Manny, Dec 16 2026): scored by the QA job's close pass against the account's
  * GHL scripts. Yes = every point, Partial = some, No = none, N/A = no script / not applicable. */
@@ -1466,14 +1465,13 @@ function closeCell(r, key){
   return `<span class="qa ${cls}" data-tip-h="${key === "pre_close" ? "Pre Close" : "Call Close"}: ${esc(v)}" data-tip-w="${esc(w)}" data-tip-q="${esc(quote)}">${esc(v)}</span>`;
 }
 function closeLine(r, key){
-  if(!isAdmin()) return "";
   const o = phOf(r), v = o[key];
   if(!v || v === "N/A") return "";
   if(v === "Missing") return `<div class="qa-line"><span class="lbl">Call Close</span><div>${closeCell(r, key)}<span class="sub"> No Call Close in GHL for ${esc(o.close_account || "this account")}</span></div></div>`;
   const pts = closePts(o, key);
   return `<div class="qa-line"><span class="lbl">${key === "pre_close" ? "Pre Close" : "Call Close"}</span><div>${closeCell(r, key)}
     <div class="sub" style="margin-top:4px">${pts.map(p => `${p.said ? "✓" : "✗"} ${esc(p.point)}`).join("<br>")}</div>
-    ${pts.filter(p => p.said && p.quote).map(p => `<button class="q qjump" data-q="${esc(p.quote)}" title="Show this in the transcript">“${esc(p.quote)}”</button>`).join("")}</div></div>`;
+    ${pts.filter(p => p.said && p.quote).map(p => isAdmin() ? `<button class="q qjump" data-q="${esc(p.quote)}" title="Show this in the transcript">“${esc(p.quote)}”</button>` : `<div class="q">“${esc(p.quote)}”</div>`).join("")}</div></div>`;
 }
 function newQaCell(r, key){
   if(key === "phone_ok") return phoneCell(r);
