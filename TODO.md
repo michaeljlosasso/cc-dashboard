@@ -238,3 +238,9 @@ book us more appointments."
 - [x] **Pre Close + Call Close scoring** (Dec 16 2026, Manny): step 4 of the QA job (`qa-job/close_check.py`, close-v1) grades each booking against the account's GHL Pre Close / Call Close as **Yes / Partial / No** (N/A when there's no script). Text bookings are graded on the text thread. Backfill: this week only (Dec 14 on). Worker adds `pre_close` / `call_close` + points to the admin-only `appt_new`; the widget shows pills with said/missed on hover and a checklist in the drawer.
   - Not deployed to the dashboard yet (same hold as Correct Phone).
   - GHL gaps found: no Call Close for Pella Boise, Pella New England, Pella Cincinnati, Pella San Antonio, Quality Windows Direct; blank `confirmation_person` for Bathroom Pros of NJ and Keller Exteriors Windows; One & Done's Pre Close field holds a note, not a script.
+
+- [x] **Deployed Correct Phone + Pre Close + Call Close; Missing; Convertros out** (Dec 16 2026, Manny OK'd the deploy): Worker version 7b21d9f2. Changes:
+  - An account with no Call Close in GHL now shows a purple **Missing** pill (close-v1.1) instead of N/A.
+  - **Convertros Call** leads (revenue placeholders, Pella New England) are removed from the dashboard (`JUNK_LEAD_SQL`) and from the phone and close checks.
+  - The phone check now starts at Dec 14 (`PHONE_FROM`), so there's no deep backfill. Rows already written for Nov 23 to Dec 13 stay.
+  - **Not verified with logins yet:** no passcodes in this chat. The widget and API are behind auth (401 unauthenticated); the code was syntax-checked only. Re-check both logins and view-as once the passcodes are available.

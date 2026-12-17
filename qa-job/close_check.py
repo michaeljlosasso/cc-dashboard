@@ -40,8 +40,8 @@ CLOSE_ENABLED = os.environ.get("CLOSE_ENABLED", "1") == "1"
 CLOSE_FROM = os.environ.get("CLOSE_FROM", "2026-12-14")
 CLOSE_BATCH = int(os.environ.get("CLOSE_BATCH", "20"))
 CLOSE_WAIT_HOURS = int(os.environ.get("CLOSE_WAIT_HOURS", "3"))
-CLOSE_VERSION = "close-v1"
-GRADES = ["Yes", "Partial", "No", "N/A"]
+CLOSE_VERSION = "close-v1.1"  # v1.1: no Call Close in GHL = "Missing"
+GRADES = ["Yes", "Partial", "No", "N/A"]   # + "Missing" (set in code): no Call Close in GHL for the account
 
 TABLE_DDL = f"""
 CREATE TABLE IF NOT EXISTS `{CLOSE_TABLE}` (
@@ -61,7 +61,7 @@ WITH b AS (
   WHERE affiliateID = 212 AND IFNULL(isTest,'No') != 'Yes'
     AND createdOn >= DATETIME(@from)
     AND createdOn <= DATETIME_SUB(CURRENT_DATETIME('America/New_York'), INTERVAL @waitHours HOUR)
-    AND LOWER(TRIM(IFNULL(first_name,''))) != 'elocal'
+    AND LOWER(TRIM(IFNULL(first_name,''))) NOT IN ('elocal', 'convertros')   -- revenue placeholders, not bookings
     AND LOWER(TRIM(CONCAT(IFNULL(first_name,''), ' ', IFNULL(last_name,'')))) NOT IN ('n a','na','test test','test','a a')
     AND leadID NOT IN (SELECT lead_id FROM `{PROJECT}.leads.cc_appt_exclude`)
   QUALIFY ROW_NUMBER() OVER (PARTITION BY leadID ORDER BY createdOn) = 1
@@ -214,13 +214,16 @@ def check_one(bq: bigquery.Client, c: dict, values: dict, model: str, scored_at:
     pre = fill(vals.get("{{custom_values.pre_close}}", ""), vals)
     call = fill(vals.get("{{custom_values.call_close}}", ""), vals)
     row["pre_script"], row["call_script"] = pre or None, call or None
+    # Manny, Dec 16: an account with no Call Close in GHL shows "Missing" (fix the script), not N/A.
+    missing = "Missing" if not call else None
     if not pre and not call:
-        return {**row, "notes": f"no Pre Close or Call Close in GHL for {acct or 'this account'}"}
+        return {**row, "call_close": "Missing", "notes": f"no Call Close in GHL for {acct or 'this account'}"}
     text = "\n\n".join(x.rendered(i + 1) for i, x in enumerate(convo))
     r = ask(pre, call, text, model)
     row["model"] = model
     pg, pp, d1 = regrade(r["pre_close"] if pre else "N/A", r.get("pre_points") or [], text)
     cg, cp, d2 = regrade(r["call_close"] if call else "N/A", r.get("call_points") or [], text)
+    cg = missing or cg
     review = "quote not found in transcript" if (d1 or d2) else None
     return {**row, "pre_close": pg, "pre_points": json.dumps(pp) if pp else None,
             "call_close": cg, "call_points": json.dumps(cp) if cp else None,

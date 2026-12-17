@@ -42,7 +42,7 @@ import qa_scorer as q
 PROJECT = os.environ.get("GCP_PROJECT", "ll-media-project")
 PHONE_TABLE = f"{PROJECT}.leads.appointment_phone_qa"
 PHONE_ENABLED = os.environ.get("PHONE_ENABLED", "1") == "1"
-PHONE_FROM = os.environ.get("PHONE_FROM", "2026-11-23")
+PHONE_FROM = os.environ.get("PHONE_FROM", "2026-12-14")   # Manny: this week on, no deep backfill
 PHONE_BATCH = int(os.environ.get("PHONE_BATCH", "25"))
 PHONE_WAIT_HOURS = int(os.environ.get("PHONE_WAIT_HOURS", "3"))   # let transcripts land first
 PHONE_VERSION = "phone-v1.1"  # v1.1 (Dec 16): near-miss = within 2 digit edits, not 1
@@ -66,7 +66,7 @@ WITH b AS (
   WHERE affiliateID = 212 AND IFNULL(isTest,'No') != 'Yes'
     AND createdOn >= DATETIME(@from)
     AND createdOn <= DATETIME_SUB(CURRENT_DATETIME('America/New_York'), INTERVAL @waitHours HOUR)
-    AND LOWER(TRIM(IFNULL(first_name,''))) != 'elocal'
+    AND LOWER(TRIM(IFNULL(first_name,''))) NOT IN ('elocal', 'convertros')   -- revenue placeholders, not bookings
     AND LOWER(TRIM(CONCAT(IFNULL(first_name,''), ' ', IFNULL(last_name,'')))) NOT IN ('n a','na','test test','test','a a')
     AND leadID NOT IN (SELECT lead_id FROM `{PROJECT}.leads.cc_appt_exclude`)
   QUALIFY ROW_NUMBER() OVER (PARTITION BY leadID ORDER BY createdOn) = 1

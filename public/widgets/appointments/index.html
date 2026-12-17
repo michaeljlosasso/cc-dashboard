@@ -1456,6 +1456,7 @@ function closePts(o, key){ try { return JSON.parse(o[key.replace("_close","_poin
 function closeCell(r, key){
   if(isTransfer(r)) return '<span class="sub">—</span>';
   const o = phOf(r), v = o[key] || "";
+  if(v === "Missing") return `<span class="qa notasked" data-tip-h="Call Close: Missing" data-tip-w="${esc("No Call Close in GHL for " + (o.close_account || "this account") + ". Add it to the account's custom values.")}" data-tip-q="">Missing</span>`;
   if(!v || v === "N/A") return `<span class="qa none"${v ? ` data-tip-h="${key === "pre_close" ? "Pre Close" : "Call Close"}: N/A" data-tip-w="${esc(o.close_notes || "No script for this account")}" data-tip-q=""` : ""}>—</span>`;
   const cls = v === "Yes" ? "yes" : v === "No" ? "no" : "unclear";
   const pts = closePts(o, key);
@@ -1468,6 +1469,7 @@ function closeLine(r, key){
   if(!isAdmin()) return "";
   const o = phOf(r), v = o[key];
   if(!v || v === "N/A") return "";
+  if(v === "Missing") return `<div class="qa-line"><span class="lbl">Call Close</span><div>${closeCell(r, key)}<span class="sub"> No Call Close in GHL for ${esc(o.close_account || "this account")}</span></div></div>`;
   const pts = closePts(o, key);
   return `<div class="qa-line"><span class="lbl">${key === "pre_close" ? "Pre Close" : "Call Close"}</span><div>${closeCell(r, key)}
     <div class="sub" style="margin-top:4px">${pts.map(p => `${p.said ? "✓" : "✗"} ${esc(p.point)}`).join("<br>")}</div>

@@ -212,7 +212,10 @@ const JUNK_LEAD_SQL = `
     -- campaigns to book the revenue. They are not setter bookings; phone-match
     -- was crediting them to whoever last dialed that number (and doubling real
     -- transfers the setter already posted). Jon caught it.
-    AND LOWER(TRIM(IFNULL(first_name,''))) != 'elocal'`;
+    AND LOWER(TRIM(IFNULL(first_name,''))) != 'elocal'
+    -- Convertros call-revenue placeholders (Dec 16 2026, Manny): leads named "Convertros Call"
+    -- (Pella New England) book call revenue; they are not setter bookings.
+    AND LOWER(TRIM(IFNULL(first_name,''))) != 'convertros'`;
 
 // Appointments = sold affiliate-212 (HomeLynk CC) leads. appt_setter is not
 // synced to BigQuery, so attribution priority is:
