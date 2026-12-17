@@ -106,3 +106,20 @@ Not Confirmed · N/A. v2 treats transcript mis-hearings as Unclear, not Mismatch
 mis-hear, so differences there are real. No booking posted → N/A, no model call. Display only — no pay.
 Backfilled Nov 23 – Dec 1 (158 bookings): Match 70 · Check 23 · Mismatch 12 · Not Confirmed 10 · N/A 2.
 Turn off: `--update-env-vars ADDRESS_ENABLED=0`.
+
+## Phone check (Dec 16 2026, Manny) — phone-v1.1
+
+Third pass in the same job (`phone_check.py`), after the address check. Image `v4-3-addr3-phone11-20261217002858` (live; env
+`PHONE_ENABLED=1` default, `PHONE_FROM=2026-11-23` default, `PHONE_BATCH=25`). Starts from the Leadspedia
+booking (affiliate 212), not the dialer call, because a mistyped phone is what breaks the phone-based links.
+1. Find the number we reached the homeowner on: **direct** (30s+ call or an inbound text on the posted number,
+   14 days before to 1 day after) → **setter** (the setter's own APPTBK call up to 3h before the post, on a number
+   no other booking used) → **name** (same first + last name on another affiliate in the 30 days before, with contact).
+2. Ask the model for the last number the HOMEOWNER gave or confirmed (only when the conversation mentions a phone);
+   the number has to appear in the transcript digits or it's ignored. A stated number wins (Manny).
+3. Yes = stated == posted, or nothing stated and we reached them on the posted number. No = stated a different
+   number, or we reached them on another number. Unclear ("Check") = stated number within 2 digit edits of a posted
+   number we reached (transcript garble), or no call found. N/A = eLocal transfer.
+Writes `leads.appointment_phone_qa` (latest per lead). Display only — no pay. Turn off: `--update-env-vars PHONE_ENABLED=0`.
+Real catches it was built on: George Meredith (502-349 posted, reached on 439), Constantine Guillermo (702-459 posted,
+disconnected; booked on 465). Judith Hines is a Yes: she gave Felix her other number on the call.

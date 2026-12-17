@@ -557,6 +557,17 @@ WHERE lead_id IS NOT NULL
 QUALIFY ROW_NUMBER() OVER (PARTITION BY lead_id ORDER BY scored_at DESC) = 1
 `;
 
+// Phone check (Manny, Dec 16 2026): did the setter post the number we reached the homeowner on,
+// or the one they gave on the call? Scored by the QA job's phone pass (qa-job/phone_check.py) into
+// leads.appointment_phone_qa; latest per lead. ADMIN ONLY for now (Correct Phone column). No pay.
+const SQL_APPT_PHONE = `
+SELECT lead_id, phone_ok, IFNULL(phone_reason,'') AS reason, IFNULL(posted_phone,'') AS posted,
+       IFNULL(reached_phones,'') AS reached, IFNULL(stated_phone,'') AS stated, IFNULL(phone_quote,'') AS quote
+FROM \`${PROJECT}.leads.appointment_phone_qa\`
+WHERE lead_id IS NOT NULL
+QUALIFY ROW_NUMBER() OVER (PARTITION BY lead_id ORDER BY scored_at DESC) = 1
+`;
+
 // Customer complaints (Manny, Oct 23 2026): No unless he flags one from the
 // admin view. Manual for now. Display only.
 const SQL_COMPLAINTS = `
@@ -766,7 +777,7 @@ async function buildPayload(env, admin) {
   // Prefer setter-map attribution; fall back to phone-match-only if the
   // appt_setter_map table doesn't exist yet.
   const apptsPromise = bq(env, SQL_APPTS_V2).catch(() => bq(env, SQL_APPTS));
-  const [appts, hours, agents, meta, spiffs, config, breaks, windows, apptQa, apptSms, qaOverride, spiffTypes, territory, apptManual, comments, complaints, apptDemos, noPay, apptAddr, dispo] = await Promise.all([
+  const [appts, hours, agents, meta, spiffs, config, breaks, windows, apptQa, apptSms, qaOverride, spiffTypes, territory, apptManual, comments, complaints, apptDemos, noPay, apptAddr, dispo, apptPhone] = await Promise.all([
     apptsPromise,
     bq(env, SQL_HOURS),
     bq(env, SQL_AGENTS),
@@ -788,6 +799,7 @@ async function buildPayload(env, admin) {
     bq(env, SQL_NO_PAY).catch(() => ({ rows: [] })),
     bq(env, SQL_APPT_ADDRESS).catch(() => ({ rows: [] })),
     bq(env, SQL_DISPO).catch(() => ({ rows: [] })),
+    admin ? bq(env, SQL_APPT_PHONE).catch(() => ({ rows: [] })) : Promise.resolve({ rows: [] }),
   ]);
 
   const agentMap = {};
@@ -861,6 +873,10 @@ async function buildPayload(env, admin) {
     complaint_info: Object.fromEntries(complaints.rows.map((r) => [r[0], [r[1], r[2]]])),
     // lead_id -> [Match|Mismatch|Unclear|Not Confirmed|N/A, reason, address said, quote, address entered]
     appt_addr: Object.fromEntries(apptAddr.rows.map((r) => [r[0], r.slice(1)])),
+    // ADMIN ONLY: new scoring columns. lead_id -> { phone_ok: Yes|No|Unclear|N/A, phone_why,
+    // phone_posted, phone_reached (comma list), phone_stated, phone_quote }.
+    ...(admin ? { appt_new: Object.fromEntries(apptPhone.rows.map((r) => [r[0], {
+      phone_ok: r[1], phone_why: r[2], phone_posted: r[3], phone_reached: r[4], phone_stated: r[5], phone_quote: r[6] }])) } : {}),
     // Lead IDs Manny marked "no pay" (pay nothing for any week). Everyone gets the
     // list — the Commission tab computes pay in the browser and must agree with Payouts.
     // The reason and note are ADMIN ONLY (Nov 20 2026: agents don't see no-pay at all on screen).

@@ -461,6 +461,15 @@ def main():
     # whatever time is left in this run; anything not reached is picked up next run.
     import address_check
     failures += address_check.run(bq, started, RUN_DEADLINE_SEC, MODEL, log)
+    # Phone check (Dec 16 2026): did the setter post the number we reached the homeowner on (or the
+    # one they gave)? Starts from the Leadspedia booking, so a typo can't hide it. Own try so a
+    # failure here never fails the scoring above.
+    try:
+        import phone_check
+        failures += phone_check.run(bq, started, RUN_DEADLINE_SEC, MODEL, log)
+    except Exception as e:
+        failures += 1
+        log("phone_check_crashed", error=str(e)[:500])
     log("appointment_qa_completed", status="success", scored=len(rows), failed=failures,
         seconds=round(time.time() - started, 1))
 

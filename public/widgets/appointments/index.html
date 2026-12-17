@@ -1382,7 +1382,7 @@ function detailsHtml(r){
       ${isAdmin() ? kv("Channel", channel(r)==="sms" ? "SMS" : "Call") : ""}
       ${kv("Lead ID", esc(r[11]||""))}
     </div></div>
-    <div class="dsec"><h4>Call QA</h4>${qaLine("credit","Credit")}${qaLine("home","Homeowner")}${addrLine(r)}</div>
+    <div class="dsec"><h4>Call QA</h4>${qaLine("credit","Credit")}${qaLine("home","Homeowner")}${addrLine(r)}${phoneLine(r)}</div>
     <div class="dsec"><h4>Flags</h4>
       <div class="qa-line"><span class="lbl">Territory</span><div>${terrCell(r)}</div></div>
       <div class="qa-line"><span class="lbl">Complaint</span><div>${complaintCell(r)}
@@ -1418,11 +1418,40 @@ const addrOf = r => (r[11] && !isTransfer(r) && (S.data.appt_addr || {})[r[11]])
  * eLocal transfers show a plain dash like the other QA columns.
  */
 const NEW_QA_COLS = [
-  ["Correct Phone", "Did the phone number entered match the number we reached them on? (not scored yet)", "phone_ok"],
+  ["Correct Phone", "Did the setter post the number the homeowner gave on the call, or else the number we reached them on?", "phone_ok"],
   ["Pre Close",     "Pre-close done on the call? (not scored yet)", "pre_close"],
   ["Call Close",    "Call close done on the call? (not scored yet)", "call_close"],
 ];
+/* Correct Phone (Manny, Dec 16 2026): scored by the QA job's phone pass. A number the homeowner
+ * states on the call wins; otherwise the posted number must be the one we reached them on. */
+const PH_WHY = { stated_match:"Homeowner gave this number on the call", stated_different:"Homeowner gave a different number on the call",
+  likely_mishear:"Homeowner's number is one digit off; probably the transcript", reached_on_posted:"We reached them on the posted number",
+  posted_not_reached:"We reached them on a different number than the one posted", no_call_found:"No call or text found to check against",
+  transfer:"eLocal transfer" };
+const fmtPh = p => (p && p.length === 10) ? `${p.slice(0,3)}-${p.slice(3,6)}-${p.slice(6)}` : (p || "");
+const phOf = r => (r[11] && ((S.data.appt_new || {})[r[11]])) || {};
+function phoneCell(r){
+  if(isTransfer(r)) return '<span class="sub">—</span>';
+  const o = phOf(r), v = o.phone_ok || "";
+  if(!v || v === "N/A") return '<span class="qa none">—</span>';
+  const txt = v === "Unclear" ? "Check" : v, cls = v === "Yes" ? "yes" : v === "No" ? "no" : "unclear";
+  const reached = (o.phone_reached || "").split(",").filter(Boolean).map(fmtPh).join(", ");
+  const w = [PH_WHY[o.phone_why] || o.phone_why, "Posted: " + fmtPh(o.phone_posted),
+             o.phone_stated ? "Homeowner gave: " + fmtPh(o.phone_stated) : "", reached ? "Reached on: " + reached : ""].filter(Boolean).join(" · ");
+  return `<span class="qa ${cls}" data-tip-h="Phone: ${esc(txt)}" data-tip-w="${esc(w)}" data-tip-q="${esc(o.phone_quote || "")}">${esc(txt)}</span>`;
+}
+function phoneLine(r){
+  if(!isAdmin()) return "";
+  const o = phOf(r);
+  if(!o.phone_ok || o.phone_ok === "N/A") return "";
+  const reached = (o.phone_reached || "").split(",").filter(Boolean).map(fmtPh).join(", ");
+  return `<div class="qa-line"><span class="lbl">Phone</span><div>${phoneCell(r)}
+    ${o.phone_ok !== "Yes" && PH_WHY[o.phone_why] ? `<span class="sub"> ${esc(PH_WHY[o.phone_why])}</span>` : ""}
+    <div class="sub" style="margin-top:4px">Posted: ${esc(fmtPh(o.phone_posted) || "—")}<br>Homeowner gave: ${esc(fmtPh(o.phone_stated) || "—")}<br>Reached on: ${esc(reached || "—")}</div>
+    ${o.phone_quote ? `<button class="q qjump" data-q="${esc(o.phone_quote)}" title="Show this in the transcript">“${esc(o.phone_quote)}”</button>` : ""}</div></div>`;
+}
 function newQaCell(r, key){
+  if(key === "phone_ok") return phoneCell(r);
   if(isTransfer(r)) return '<span class="sub">—</span>';
   const v = (((S.data.appt_new || {})[r[11]]) || {})[key] || "";
   if(v === "Yes") return '<span class="qa yes">Yes</span>';
