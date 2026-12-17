@@ -234,3 +234,7 @@ book us more appointments."
   - Known gap, not fixed: when the posted phone is wrong, Credit / Homeowner / Address don't link to the call either (Judith Hines, Constantine Guillermo show Not Asked).
 
 - [x] **Same/next spiff through Jan 3** (Dec 16 2026, Manny): added the full week **Dec 28 – Jan 3** (same-next-5, $5), so it now runs Dec 14 through Jan 3. Manny decides what follows after that week. Note: one setter reported the spiff missing; the windows had been in since 6:55 pm ET, so it was most likely a stale page.
+
+- [x] **Pre Close + Call Close scoring** (Dec 16 2026, Manny): step 4 of the QA job (`qa-job/close_check.py`, close-v1) grades each booking against the account's GHL Pre Close / Call Close as **Yes / Partial / No** (N/A when there's no script). Text bookings are graded on the text thread. Backfill: this week only (Dec 14 on). Worker adds `pre_close` / `call_close` + points to the admin-only `appt_new`; the widget shows pills with said/missed on hover and a checklist in the drawer.
+  - Not deployed to the dashboard yet (same hold as Correct Phone).
+  - GHL gaps found: no Call Close for Pella Boise, Pella New England, Pella Cincinnati, Pella San Antonio, Quality Windows Direct; blank `confirmation_person` for Bathroom Pros of NJ and Keller Exteriors Windows; One & Done's Pre Close field holds a note, not a script.

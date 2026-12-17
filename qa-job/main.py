@@ -470,6 +470,13 @@ def main():
     except Exception as e:
         failures += 1
         log("phone_check_crashed", error=str(e)[:500])
+    # Pre Close + Call Close (Dec 16 2026): did the setter say the account's GHL scripts? Yes/Partial/No.
+    try:
+        import close_check
+        failures += close_check.run(bq, started, RUN_DEADLINE_SEC, MODEL, log)
+    except Exception as e:
+        failures += 1
+        log("close_check_crashed", error=str(e)[:500])
     log("appointment_qa_completed", status="success", scored=len(rows), failed=failures,
         seconds=round(time.time() - started, 1))
 

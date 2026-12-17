@@ -1382,7 +1382,7 @@ function detailsHtml(r){
       ${isAdmin() ? kv("Channel", channel(r)==="sms" ? "SMS" : "Call") : ""}
       ${kv("Lead ID", esc(r[11]||""))}
     </div></div>
-    <div class="dsec"><h4>Call QA</h4>${qaLine("credit","Credit")}${qaLine("home","Homeowner")}${addrLine(r)}${phoneLine(r)}</div>
+    <div class="dsec"><h4>Call QA</h4>${qaLine("credit","Credit")}${qaLine("home","Homeowner")}${addrLine(r)}${phoneLine(r)}${closeLine(r,"pre_close")}${closeLine(r,"call_close")}</div>
     <div class="dsec"><h4>Flags</h4>
       <div class="qa-line"><span class="lbl">Territory</span><div>${terrCell(r)}</div></div>
       <div class="qa-line"><span class="lbl">Complaint</span><div>${complaintCell(r)}
@@ -1419,8 +1419,8 @@ const addrOf = r => (r[11] && !isTransfer(r) && (S.data.appt_addr || {})[r[11]])
  */
 const NEW_QA_COLS = [
   ["Correct Phone", "Did the setter post the number the homeowner gave on the call, or else the number we reached them on?", "phone_ok"],
-  ["Pre Close",     "Pre-close done on the call? (not scored yet)", "pre_close"],
-  ["Call Close",    "Call close done on the call? (not scored yet)", "call_close"],
+  ["Pre Close",     "Did the setter say the account's Pre Close (from GHL)? Yes = every point, Partial = some, No = none", "pre_close"],
+  ["Call Close",    "Did the setter say the account's Call Close (from GHL)? Yes = every point, Partial = some, No = none", "call_close"],
 ];
 /* Correct Phone (Manny, Dec 16 2026): scored by the QA job's phone pass. A number the homeowner
  * states on the call wins; otherwise the posted number must be the one we reached them on. */
@@ -1450,8 +1450,32 @@ function phoneLine(r){
     <div class="sub" style="margin-top:4px">Posted: ${esc(fmtPh(o.phone_posted) || "—")}<br>Homeowner gave: ${esc(fmtPh(o.phone_stated) || "—")}<br>Reached on: ${esc(reached || "—")}</div>
     ${o.phone_quote ? `<button class="q qjump" data-q="${esc(o.phone_quote)}" title="Show this in the transcript">“${esc(o.phone_quote)}”</button>` : ""}</div></div>`;
 }
+/* Pre Close / Call Close (Manny, Dec 16 2026): scored by the QA job's close pass against the account's
+ * GHL scripts. Yes = every point, Partial = some, No = none, N/A = no script / not applicable. */
+function closePts(o, key){ try { return JSON.parse(o[key.replace("_close","_points")] || "[]") || []; } catch(e){ return []; } }
+function closeCell(r, key){
+  if(isTransfer(r)) return '<span class="sub">—</span>';
+  const o = phOf(r), v = o[key] || "";
+  if(!v || v === "N/A") return `<span class="qa none"${v ? ` data-tip-h="${key === "pre_close" ? "Pre Close" : "Call Close"}: N/A" data-tip-w="${esc(o.close_notes || "No script for this account")}" data-tip-q=""` : ""}>—</span>`;
+  const cls = v === "Yes" ? "yes" : v === "No" ? "no" : "unclear";
+  const pts = closePts(o, key);
+  const missed = pts.filter(p => !p.said).map(p => p.point), got = pts.filter(p => p.said).map(p => p.point);
+  const w = [got.length ? "Said: " + got.join("; ") : "", missed.length ? "Missed: " + missed.join("; ") : ""].filter(Boolean).join(" · ");
+  const quote = (pts.find(p => p.said && p.quote) || {}).quote || "";
+  return `<span class="qa ${cls}" data-tip-h="${key === "pre_close" ? "Pre Close" : "Call Close"}: ${esc(v)}" data-tip-w="${esc(w)}" data-tip-q="${esc(quote)}">${esc(v)}</span>`;
+}
+function closeLine(r, key){
+  if(!isAdmin()) return "";
+  const o = phOf(r), v = o[key];
+  if(!v || v === "N/A") return "";
+  const pts = closePts(o, key);
+  return `<div class="qa-line"><span class="lbl">${key === "pre_close" ? "Pre Close" : "Call Close"}</span><div>${closeCell(r, key)}
+    <div class="sub" style="margin-top:4px">${pts.map(p => `${p.said ? "✓" : "✗"} ${esc(p.point)}`).join("<br>")}</div>
+    ${pts.filter(p => p.said && p.quote).map(p => `<button class="q qjump" data-q="${esc(p.quote)}" title="Show this in the transcript">“${esc(p.quote)}”</button>`).join("")}</div></div>`;
+}
 function newQaCell(r, key){
   if(key === "phone_ok") return phoneCell(r);
+  if(key === "pre_close" || key === "call_close") return closeCell(r, key);
   if(isTransfer(r)) return '<span class="sub">—</span>';
   const v = (((S.data.appt_new || {})[r[11]]) || {})[key] || "";
   if(v === "Yes") return '<span class="qa yes">Yes</span>';

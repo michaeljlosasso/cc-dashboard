@@ -123,3 +123,16 @@ booking (affiliate 212), not the dialer call, because a mistyped phone is what b
 Writes `leads.appointment_phone_qa` (latest per lead). Display only — no pay. Turn off: `--update-env-vars PHONE_ENABLED=0`.
 Real catches it was built on: George Meredith (502-349 posted, reached on 439), Constantine Guillermo (702-459 posted,
 disconnected; booked on 465). Judith Hines is a Yes: she gave Felix her other number on the call.
+
+## Pre Close + Call Close (Dec 16 2026, Manny) — close-v1
+
+Fourth pass (`close_check.py`), after the phone check. Image `v4-3-addr3-phone11-close1-20261217010958`. Env `CLOSE_FROM=2026-12-14` (backfill this
+week only), `CLOSE_BATCH=20`, `CLOSE_ENABLED=1`. Starts from the Leadspedia booking and reuses the phone check's
+linking (posted number → setter's booking call → source lead by name) and conversation (calls, else the text thread).
+Scripts: GHL custom values `pre_close` / `call_close` (`ghl.vw_custom_values_location_view`, nightly) for the
+account named in the Make setter feed (matches GHL exactly), else the VICIdial list name. Merge tags filled from the
+same account. The model splits each script into must-say points and checks each (meaning counts, names and numbers
+must be there); a point only counts if its quote is in the transcript. Yes = all points, Partial = some, No = none,
+N/A = no script / a Pre Close that's a note to the setter (One & Done) / transfer / no conversation. Text bookings are
+graded on SETTER + BOT texts (AUTO workflow texts don't count). Script text saved on each row. Writes
+`leads.appointment_close_qa`. Display only — no pay.
